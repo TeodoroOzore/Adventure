@@ -1,0 +1,10 @@
+{
+  "appTitle": "text-adventure",
+  "bootstrapReady": "Entorno base inicializado correctamente. Modo local y determinista activo.",
+  "diceOutcome": {
+    "criticalSuccess": "Exito Critico (20)",
+    "success": "Exito",
+    "failure": "Fallo",
+    "criticalFailure": "Fallo Critico (1)"
+  }
+}

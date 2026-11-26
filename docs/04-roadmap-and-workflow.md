@@ -1,0 +1,69 @@
+# Hoja de Ruta y Flujo de Trabajo Incremental
+
+## 1. Filosofia de Desarrollo
+
+Construimos el juego como ingenieros de sistemas de videojuegos: **de los cimientos matematicos hacia los sistemas emergentes, y de los sistemas hacia el volumen de contenido**. Ninguna mecanica avanzada se programa sin que la capa inferior este tipada, probada y verificada de forma determinista.
+
+---
+
+## 2. Fases de Construccion (Roadmap)
+
+### Fase 0: Workspace, Workflow y Reglas Permanentes (Completada)
+- Inicializacion de repositorio Git, configuracion estricta de TypeScript sobre Node 24, Biome y Vitest.
+- Blindaje de reglas permanentes en `AGENTS.md`, `.agents/rules/` y tests guardianes automatizados (`tests/guardrails.test.ts`).
+- Documentacion base de vision, arquitectura, generacion procedural y hoja de ruta.
+
+### Fase 1: Cimientos del Motor Determinista (Core + Dados + Reloj)
+- Modulo PRNG determinista con derivacion jerarquica por *seed* y serializacion de estado.
+- Motor matematico de dados estilo SRD d20 (`d4` a `d20`, modificadores, ventaja/desventaja, `Exito Critico (20)` y `Fallo Critico (1)`).
+- Reloj global de tiempo (turnos, horas, dias) y contadores de recursos base.
+- Bus puro de `GameCommand` -> `GameState` + `GameEvent[]`.
+
+### Fase 2: El Aventurero, Estados y Persistencia Ironman
+- Modelo de entidad `Actor` extensible (protagonista hoy; aliados/companeros/subordinados/familiares manana).
+- Sistema de atributos, habilidades, puntos de golpe, umbrales de colapso y **tiradas de salvacion** previas a la muerte definitiva.
+- Primer conjunto base de **razas** y **clases** diferenciadas mecanicamente.
+- Inventario, equipo, botin y arquitectura de **estados fisicos, mentales y enfermedades**.
+- Sistema de guardado transaccional al salir (`saves/`) y **Cementerio de Caidos** (`cemetery/`).
+
+### Fase 3: Infraestructura i18n, Motor Procedural Base y Menus CLI
+- Motor `i18n` en espanol neutro con soporte de interpolacion y concordancia gramatical.
+- Constructores y validadores de grafos (nodos, aristas, conectividad garantizada), tablas ponderadas condicionales y maquinas de estado.
+- Adaptador `src/cli/` de menus contextuales con opciones numeradas y visor transparente de tiradas de dados y estado del personaje.
+
+### Fase 4: Primer Corte Vertical Jugable (Core Loop Completo)
+- Implementacion de punta a punta de un ciclo completo desde el **Gremio**:
+  1. Seleccion de mision generada por *seed*.
+  2. Fase de **Preparacion y Analisis** con impacto real en el escenario.
+  3. **Viaje** con consumo de tiempo/recursos y encuentro procedural.
+  4. **Escenario con sub-misiones** conectadas en grafo al conflicto central.
+  5. **Conflicto principal con multiples vias de resolucion** (al menos combate tactico, dialogo/negociacion, infiltracion/sigilo y mecanismo/analisis).
+  6. Resolucion con consecuencias de reputacion, botin y enganche o regreso al gremio.
+
+### Fase 5: Mundo Vivo, Facciones e Intriga Combinatoria
+- Generador de grafos sociales y politicos combinando NPCs, facciones, objetivos, brujulas morales y secretos.
+- Sistema de reputacion multidimensional (facciones, asentamientos, individuos) con reacciones activas del mundo.
+- Relojes de transformacion del mundo que avanzan con el tiempo consumido por el jugador.
+
+### Fase 6: Escala Mayor, Enfermedades y Arquetipos de Seed
+- Eventos regionales dinamicos: guerras a gran escala, asedios, crisis economicas y brotes de enfermedades.
+- Maquinas de estado avanzadas para rompecabezas de multiples etapas e investigaciones complejas.
+- Calibracion de perfiles de *seed* (mazmorras, intriga, guerra, camino del heroe, heroe tragico, supervivencia).
+
+### Fase 7: Compania, Expansion de Contenido y Pulido
+- Activacion del sistema de **aliados, companeros, subordinados y familiares** sobre la interfaz `Actor`.
+- Expansion del catalogo de razas, clases, trasfondos, objetos y plantillas gramaticales.
+- Pruebas masivas de balance por simulacion automatizada de miles de *seeds*.
+
+---
+
+## 3. Flujo de Trabajo por Funcionalidad
+
+Para cada hito o tarea nueva se sigue este ciclo estricto:
+1. **Alineacion y diseno**: Revisar `docs/` y aclarar cualquier ambiguedad funcional con el usuario antes de tocar codigo.
+2. **Contratos y tipos**: Definir interfaces de estado, comandos y eventos en TypeScript estricto.
+3. **Implementacion pura + i18n**: Escribir la logica en el motor sin texto incrustado y registrar las cadenas en `src/i18n/es/`.
+4. **Pruebas y verificacion**:
+   - Escribir tests unitarios y tests de determinismo por *seed* en `tests/`.
+   - Ejecutar `npm run verify` (`typecheck` + `lint` + `test`, incluyendo `guardrails.test.ts`).
+5. **Actualizacion arquitectonica**: Actualizar `graphify` y la documentacion cuando cambien modulos o relaciones estructurales.
