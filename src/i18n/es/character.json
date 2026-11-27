@@ -27,6 +27,34 @@
     "PERFORMANCE": "Interpretación",
     "PERSUASION": "Persuasión"
   },
+  "damageTypes": {
+    "SLASHING": "Cortante",
+    "PIERCING": "Perforante",
+    "BLUDGEONING": "Contundente",
+    "FIRE": "Fuego",
+    "COLD": "Frío",
+    "LIGHTNING": "Rayo",
+    "POISON": "Veneno",
+    "ACID": "Ácido",
+    "NECROTIC": "Necrótico",
+    "RADIANT": "Radiante",
+    "PSYCHIC": "Psíquico",
+    "ARCANE": "Arcano"
+  },
+  "classResources": {
+    "VIGOR": "Vigor",
+    "MANA": "Maná",
+    "ADRENALINE": "Adrenalina",
+    "SUBTERFUGE": "Subterfugio",
+    "KI": "Ki",
+    "FURY": "Furia",
+    "CONCENTRATION": "Concentración",
+    "FAITH": "Fe",
+    "METAMAGIC": "Metamagia",
+    "FAVOR": "Favor",
+    "BOND": "Enlace",
+    "WILD_ESSENCE": "Esencia Salvaje"
+  },
   "raceCategories": {
     "HUME": "Hume",
     "ELF": "Elfos",

@@ -11,25 +11,45 @@ import {
   type CommandRegistry,
   CommandRejectedError,
   type D20CheckResult,
+  type DamageType,
   type EquipmentSlot,
   type GameCommand,
   type InventoryItem,
+  PHYSICAL_DAMAGE_TYPES,
   type RaceId,
   type RngCursor,
   type RollModifier,
   SKILL_IDS,
   type SkillId,
+  TIME_SECONDS,
   type TurnExecutionContext,
+  type VisionMode,
 } from '../../core/index.js';
-import { getRaceDefinition } from '../ancestries/index.js';
+import {
+  type NaturalWeaponProfile,
+  getRaceCategoryDefinition,
+  getRaceDefinition,
+} from '../ancestries/index.js';
 import {
   SKILL_GOVERNING_ABILITY,
   calculateProficiencyBonus,
   validateBaseAttributes,
 } from '../attributes/index.js';
-import { getClassDefinition } from '../classes/index.js';
+import {
+  type ClassProgressionSnapshot,
+  getClassDefinition,
+  getClassProgressionAtLevel,
+} from '../classes/index.js';
+import {
+  createInitialDualResources,
+  recoverDualResourcesOnRest,
+} from '../classes/resources-and-mechanics.js';
 import { createAppliedCondition, getConditionDefinition } from '../conditions/index.js';
-import { calculateAbilityModifier, rollD20Check } from '../dice/index.js';
+import {
+  type DamageMitigationProfile,
+  resolveDamageMitigation,
+} from '../damage-and-weapons/index.js';
+import { calculateAbilityModifier, evaluateD20Outcome, rollD20Check } from '../dice/index.js';
 import {
   calculateMaxCarryLoad,
   calculateTotalInventoryLoad,
@@ -38,8 +58,16 @@ import {
   createEmptyEquipment,
   isWearingNonProficientEquipment,
 } from '../inventory/index.js';
+import {
+  ASI_OR_FEAT_LEVELS,
+  FEAT_CATALOG,
+  XP_THRESHOLD_BY_LEVEL,
+  calculateAwardedXp,
+  resolveLevelFromXp,
+} from '../progression/index.js';
 
 export const DEATH_SAVE_TARGET_DC = 10 as const;
+const DEFAULT_ATTRIBUTE_CAP = 20 as const;
 
 export interface CreateActorInput {
   readonly id: string;
@@ -48,21 +76,29 @@ export interface CreateActorInput {
   readonly ownerActorId?: string | null;
   readonly raceId: RaceId;
   readonly classId: ClassId;
+  readonly subclassOrPactId?: string | null;
   readonly level?: number;
   readonly baseAttributes: AbilityScores;
+  readonly chosenRacialAttributes?: readonly AbilityId[];
   readonly attributeMethod: AttributeGenerationMethod;
   readonly extraSkillProficiencies?: readonly SkillId[];
+  readonly skillExpertise?: readonly SkillId[];
+  readonly feats?: readonly string[];
   readonly initialInventory?: readonly InventoryItem[];
 }
 
 export interface ComputedActorSheet {
   readonly actorId: string;
+  readonly progression: ClassProgressionSnapshot;
   readonly effectiveAttributes: AbilityScores;
   readonly abilityModifiers: Readonly<Record<AbilityId, number>>;
   readonly proficiencyBonus: number;
   readonly maxHp: number;
   readonly armorClass: number;
   readonly initiativeModifier: number;
+  readonly visionMode: VisionMode;
+  readonly naturalWeapon: NaturalWeaponProfile | null;
+  readonly mitigationProfile: DamageMitigationProfile;
   readonly totalLoad: number;
   readonly maxCarryLoad: number;
   readonly isOverloaded: boolean;
@@ -73,6 +109,11 @@ export interface ComputedActorSheet {
   readonly diseaseSaveBonus: number;
   readonly poisonSaveBonus: number;
   readonly mentalSaveBonus: number;
+  readonly charmSaveBonus: number;
+  readonly fearSaveBonus: number;
+  readonly bleedingSaveBonus: number;
+  readonly magicMentalSaveAdvantage: boolean;
+  readonly xpBonusPercent: number;
   readonly checkDcPenalty: number;
   readonly disadvantageOnChecks: boolean;
   readonly disadvantageOnAttacks: boolean;
@@ -80,6 +121,80 @@ export interface ComputedActorSheet {
   readonly blockedActionTags: readonly string[];
   readonly supportsTranceRest: boolean;
   readonly maxActiveSummons: number;
+}
+
+function resolveValidatedRacialChoices(
+  raceId: RaceId,
+  classId: ClassId,
+  explicitChoices?: readonly AbilityId[],
+): readonly AbilityId[] {
+  const raceDef = getRaceDefinition(raceId);
+  const categoryDef = getRaceCategoryDefinition(raceDef.category);
+  const classDef = getClassDefinition(classId);
+
+  if (categoryDef.freeAttributeChoicesCount > 0) {
+    if (explicitChoices === undefined) {
+      return [...classDef.primaryAbilities];
+    }
+    const unique = new Set(explicitChoices);
+    if (
+      explicitChoices.length !== categoryDef.freeAttributeChoicesCount ||
+      unique.size !== categoryDef.freeAttributeChoicesCount
+    ) {
+      throw new CommandRejectedError(
+        'INVALID_ATTRIBUTES',
+        'error.attributes.hume_requires_two_distinct_choices',
+      );
+    }
+    return [...explicitChoices];
+  }
+
+  if (raceDef.optionalAbilityChoicePool.length > 0) {
+    if (explicitChoices === undefined || explicitChoices.length === 0) {
+      const fallback = raceDef.optionalAbilityChoicePool[0];
+      return fallback !== undefined ? [fallback] : [];
+    }
+    const chosen = explicitChoices[0];
+    if (
+      explicitChoices.length !== 1 ||
+      chosen === undefined ||
+      !raceDef.optionalAbilityChoicePool.includes(chosen)
+    ) {
+      throw new CommandRejectedError(
+        'INVALID_ATTRIBUTES',
+        'error.attributes.invalid_subrace_ability_choice',
+      );
+    }
+    return [chosen];
+  }
+
+  return [];
+}
+
+function computeHpMaxForLevel(
+  classId: ClassId,
+  raceId: RaceId,
+  level: number,
+  effectiveConScore: number,
+  feats: readonly string[],
+): number {
+  const classDef = getClassDefinition(classId);
+  const raceDef = getRaceDefinition(raceId);
+  const conMod = calculateAbilityModifier(effectiveConScore);
+
+  let featHpPerLevel = 0;
+  for (const featId of feats) {
+    const feat = FEAT_CATALOG[featId];
+    if (feat !== undefined) {
+      featHpPerLevel += feat.hpPerLevelBonus;
+    }
+  }
+
+  const perLevelBonus = conMod + raceDef.hpPerLevelBonus + featHpPerLevel;
+  const avgPerExtraLevel = Math.floor(classDef.hitDie / 2) + 1;
+  const levelOneHp = Math.max(1, classDef.hitDie + perLevelBonus);
+  const extraLevelsHp = (level - 1) * Math.max(1, avgPerExtraLevel + perLevelBonus);
+  return Math.max(1, levelOneHp + extraLevelsHp);
 }
 
 export function createActor(input: CreateActorInput): ActorState {
@@ -104,20 +219,102 @@ export function createActor(input: CreateActorInput): ActorState {
 
   const raceDef = getRaceDefinition(input.raceId);
   const classDef = getClassDefinition(input.classId);
+  const chosenRacialAttributes = resolveValidatedRacialChoices(
+    input.raceId,
+    input.classId,
+    input.chosenRacialAttributes,
+  );
+
+  let subclassOrPactId: string | null = input.subclassOrPactId ?? null;
+  if (classDef.subclassChoicesAtLevelOne.length > 0) {
+    if (subclassOrPactId === null) {
+      subclassOrPactId = classDef.subclassChoicesAtLevelOne[0] ?? null;
+    } else if (!classDef.subclassChoicesAtLevelOne.includes(subclassOrPactId)) {
+      throw new CommandRejectedError(
+        'INVALID_COMMAND_PAYLOAD',
+        `error.class.invalid_subclass_or_pact:${subclassOrPactId}`,
+      );
+    }
+  }
+
+  const feats = input.feats !== undefined ? [...input.feats] : [];
+  const featSkills: SkillId[] = [];
+  const featAttrBonuses: Record<AbilityId, number> = {
+    STR: 0,
+    DEX: 0,
+    CON: 0,
+    INT: 0,
+    WIS: 0,
+    CHA: 0,
+  };
+  for (const featId of feats) {
+    const feat = FEAT_CATALOG[featId];
+    if (feat === undefined) {
+      throw new CommandRejectedError('INVALID_COMMAND_PAYLOAD', `error.feat.unknown:${featId}`);
+    }
+    if (feat.bonusSkillProficiency !== undefined) {
+      featSkills.push(feat.bonusSkillProficiency);
+    }
+    if (feat.abilityBonus !== undefined) {
+      for (const ab of ABILITY_IDS) {
+        featAttrBonuses[ab] += feat.abilityBonus[ab] ?? 0;
+      }
+    }
+  }
 
   const mergedSkills = new Set<SkillId>([
     ...raceDef.bonusSkillProficiencies,
     ...classDef.defaultSkillProficiencies,
+    ...featSkills,
     ...(input.extraSkillProficiencies ?? []),
   ]);
 
-  const effectiveCon = Math.min(30, input.baseAttributes.CON + (raceDef.abilityBonuses.CON ?? 0));
-  const conMod = calculateAbilityModifier(effectiveCon);
-  const avgPerExtraLevel = Math.floor(classDef.hitDie / 2) + 1;
-  const levelOneHp = Math.max(1, classDef.hitDie + conMod + raceDef.hpPerLevelBonus);
-  const extraLevelsHp =
-    (level - 1) * Math.max(1, avgPerExtraLevel + conMod + raceDef.hpPerLevelBonus);
-  const hpBaseMax = Math.max(1, levelOneHp + extraLevelsHp);
+  if (
+    raceDef.freeSkillProficiencyChoices > 0 &&
+    (input.extraSkillProficiencies === undefined || input.extraSkillProficiencies.length === 0)
+  ) {
+    // Default deterministic bonus skill for Human if none explicitly picked
+    for (const candidate of ['PERSUASION', 'PERCEPTION', 'SURVIVAL'] as const) {
+      if (!mergedSkills.has(candidate)) {
+        mergedSkills.add(candidate);
+        break;
+      }
+    }
+  }
+
+  const skillList = [...mergedSkills];
+  const skillExpertise =
+    input.skillExpertise !== undefined
+      ? [...input.skillExpertise]
+      : skillList.slice(0, classDef.initialExpertiseCount);
+
+  const prog = getClassProgressionAtLevel(input.classId, level);
+  const initialEffectiveAttrs = {} as Record<AbilityId, number>;
+  for (const ab of ABILITY_IDS) {
+    const cap = prog.attributeCapOverrides[ab] ?? DEFAULT_ATTRIBUTE_CAP;
+    const choiceBonus = chosenRacialAttributes.filter((c) => c === ab).length;
+    const raw =
+      input.baseAttributes[ab] +
+      (raceDef.abilityBonuses[ab] ?? 0) +
+      choiceBonus +
+      featAttrBonuses[ab];
+    initialEffectiveAttrs[ab] = Math.max(1, Math.min(cap, raw));
+  }
+
+  const hpBaseMax = computeHpMaxForLevel(
+    input.classId,
+    input.raceId,
+    level,
+    initialEffectiveAttrs.CON,
+    feats,
+  );
+
+  const classResources = createInitialDualResources(
+    input.classId,
+    input.raceId,
+    level,
+    initialEffectiveAttrs,
+  );
 
   return {
     id,
@@ -127,11 +324,26 @@ export function createActor(input: CreateActorInput): ActorState {
     raceCategory: raceDef.category,
     raceId: input.raceId,
     classId: input.classId,
+    subclassOrPactId,
     level,
+    experiencePoints: XP_THRESHOLD_BY_LEVEL[level] ?? 0,
     baseAttributes: { ...input.baseAttributes },
+    chosenRacialAttributes,
     attributeMethod: input.attributeMethod,
-    skillProficiencies: [...mergedSkills],
+    skillProficiencies: skillList,
+    skillExpertise,
     savingThrowProficiencies: [...classDef.savingThrowProficiencies],
+    feats,
+    classResources,
+    racialTraitUses: {},
+    activeClassStates: {
+      furyActive: false,
+      wildShapeFormId: null,
+      markedTargetIds: [],
+      activeTotemIds: [],
+      imbuedElement: null,
+      suppressedRegenUntilSecond: null,
+    },
     vitality: {
       hpCurrent: hpBaseMax,
       hpBaseMax,
@@ -146,16 +358,32 @@ export function createActor(input: CreateActorInput): ActorState {
   };
 }
 
+function resolveSorcererBloodlineElement(subclassId: string | null): DamageType | null {
+  switch (subclassId) {
+    case 'BLOOD_IGNIS':
+      return 'FIRE';
+    case 'BLOOD_FROST':
+      return 'COLD';
+    case 'BLOOD_STORM':
+      return 'LIGHTNING';
+    case 'BLOOD_ACID':
+      return 'ACID';
+    default:
+      return null;
+  }
+}
+
 /**
  * Pure declarative stat-modifier pipeline (Plan 2):
- * Base Attributes -> Race -> Class -> Equipment -> Active & Derived Conditions.
+ * Base Attributes -> Race Category & Subrace -> Class & Level Progression -> Feats -> Equipment -> Conditions.
  */
 export function computeActorSheet(actor: ActorState): ComputedActorSheet {
   const raceDef = getRaceDefinition(actor.raceId);
+  const categoryDef = getRaceCategoryDefinition(raceDef.category);
   const classDef = getClassDefinition(actor.classId);
+  const progression = getClassProgressionAtLevel(actor.classId, actor.level);
   const proficiencyBonus = calculateProficiencyBonus(actor.level);
 
-  // Build active conditions list, ensuring AGONY is present if lifeState === 'AGONY'
   const workingConditions: AppliedCondition[] = [...actor.conditions];
   if (
     actor.vitality.lifeState === 'AGONY' &&
@@ -166,8 +394,38 @@ export function computeActorSheet(actor: ActorState): ComputedActorSheet {
     );
   }
 
-  // First pass: calculate strength & carry capacity before checking overload
-  let preEncumbranceStr = actor.baseAttributes.STR + (raceDef.abilityBonuses.STR ?? 0);
+  const featAttrBonuses: Record<AbilityId, number> = {
+    STR: 0,
+    DEX: 0,
+    CON: 0,
+    INT: 0,
+    WIS: 0,
+    CHA: 0,
+  };
+  let featInitiativeBonus = 0;
+  for (const featId of actor.feats) {
+    const feat = FEAT_CATALOG[featId];
+    if (feat !== undefined) {
+      featInitiativeBonus += feat.initiativeBonus;
+      if (feat.abilityBonus !== undefined) {
+        for (const ab of ABILITY_IDS) {
+          featAttrBonuses[ab] += feat.abilityBonus[ab] ?? 0;
+        }
+      }
+    }
+  }
+
+  const choiceBonusFor = (ab: AbilityId): number =>
+    actor.chosenRacialAttributes.filter((c) => c === ab).length;
+
+  const strCap = progression.attributeCapOverrides.STR ?? DEFAULT_ATTRIBUTE_CAP;
+  let preEncumbranceStr = Math.min(
+    strCap,
+    actor.baseAttributes.STR +
+      (raceDef.abilityBonuses.STR ?? 0) +
+      choiceBonusFor('STR') +
+      featAttrBonuses.STR,
+  );
   let carryModFromConditions = 0;
   for (const cond of workingConditions) {
     const def = getConditionDefinition(cond.conditionId);
@@ -216,7 +474,6 @@ export function computeActorSheet(actor: ActorState): ComputedActorSheet {
     );
   }
 
-  // Aggregate condition modifiers
   const condAbilityMods: Record<AbilityId, number> = {
     STR: 0,
     DEX: 0,
@@ -258,19 +515,38 @@ export function computeActorSheet(actor: ActorState): ComputedActorSheet {
     }
   }
 
+  if (actor.activeClassStates.furyActive) {
+    blockedTagsSet.add('CAST_SPELL');
+    blockedTagsSet.add('RITUAL_CASTING');
+  }
+
   const effectiveAttributes = {} as Record<AbilityId, number>;
   const abilityModifiers = {} as Record<AbilityId, number>;
   for (const ability of ABILITY_IDS) {
-    const raw =
+    const statCap = progression.attributeCapOverrides[ability] ?? DEFAULT_ATTRIBUTE_CAP;
+    const preCondition = Math.min(
+      statCap,
       actor.baseAttributes[ability] +
-      (raceDef.abilityBonuses[ability] ?? 0) +
-      condAbilityMods[ability];
-    const clamped = Math.max(1, Math.min(30, raw));
-    effectiveAttributes[ability] = clamped;
-    abilityModifiers[ability] = calculateAbilityModifier(clamped);
+        (raceDef.abilityBonuses[ability] ?? 0) +
+        choiceBonusFor(ability) +
+        featAttrBonuses[ability],
+    );
+    const withCond = Math.max(1, Math.min(30, preCondition + condAbilityMods[ability]));
+    effectiveAttributes[ability] = withCond;
+    abilityModifiers[ability] = calculateAbilityModifier(withCond);
   }
 
-  const maxHp = Math.max(1, actor.vitality.hpBaseMax + conditionMaxHpMod);
+  const recalculatedBaseMaxHp = computeHpMaxForLevel(
+    actor.classId,
+    actor.raceId,
+    actor.level,
+    effectiveAttributes.CON,
+    actor.feats,
+  );
+  const maxHp = Math.max(
+    1,
+    Math.max(actor.vitality.hpBaseMax, recalculatedBaseMaxHp) + conditionMaxHpMod,
+  );
 
   const armorClass = computeArmorClass({
     effectiveAttributes,
@@ -281,28 +557,89 @@ export function computeActorSheet(actor: ActorState): ComputedActorSheet {
     conditionAcModifier: conditionAcMod,
   });
 
+  const jackOfAllTradesBonus = progression.hasJackOfAllTrades
+    ? Math.floor(proficiencyBonus / 2)
+    : 0;
+
   const skillModifiers = {} as Record<SkillId, number>;
   for (const skill of SKILL_IDS) {
     const governing = SKILL_GOVERNING_ABILITY[skill];
+    const isExpertise = actor.skillExpertise.includes(skill);
     const isProficient = actor.skillProficiencies.includes(skill);
-    skillModifiers[skill] = abilityModifiers[governing] + (isProficient ? proficiencyBonus : 0);
+    const profComponent = isExpertise
+      ? proficiencyBonus * 2
+      : isProficient
+        ? proficiencyBonus
+        : jackOfAllTradesBonus;
+    const racialSkillBonus = raceDef.skillCheckBonuses[skill] ?? 0;
+    skillModifiers[skill] = abilityModifiers[governing] + profComponent + racialSkillBonus;
   }
+
+  const paladinAuraBonus = progression.hasPaladinCharismaAura
+    ? Math.max(0, abilityModifiers.CHA)
+    : 0;
+  const rogueHasSlipperyMind = actor.classId === 'ROGUE' && actor.level >= 15;
 
   const savingThrowModifiers = {} as Record<AbilityId, number>;
   for (const ability of ABILITY_IDS) {
-    const isProficient = actor.savingThrowProficiencies.includes(ability);
+    const isProficient =
+      progression.hasDiamondSoulAllSaves ||
+      actor.savingThrowProficiencies.includes(ability) ||
+      (rogueHasSlipperyMind && ability === 'WIS');
     savingThrowModifiers[ability] =
-      abilityModifiers[ability] + (isProficient ? proficiencyBonus : 0);
+      abilityModifiers[ability] + (isProficient ? proficiencyBonus : 0) + paladinAuraBonus;
   }
+
+  // Damage resistances & immunities
+  const resistancesSet = new Set<DamageType>(raceDef.resistances);
+  const immunitiesSet = new Set<DamageType>();
+
+  if (actor.activeClassStates.furyActive) {
+    for (const phys of PHYSICAL_DAMAGE_TYPES) {
+      resistancesSet.add(phys);
+    }
+  }
+  if (actor.classId === 'SORCERER') {
+    const bloodElem = resolveSorcererBloodlineElement(actor.subclassOrPactId);
+    if (bloodElem !== null) {
+      if (actor.level >= 20) {
+        immunitiesSet.add(bloodElem);
+      } else {
+        resistancesSet.add(bloodElem);
+      }
+    }
+  }
+  if (
+    (actor.classId === 'MONK' && actor.level >= 10) ||
+    (actor.classId === 'DRUID' && actor.level >= 17)
+  ) {
+    immunitiesSet.add('POISON');
+  }
+
+  const hasFrozen = workingConditions.some((c) => c.conditionId === 'FROZEN');
+  const coldBloodInitMod = hasFrozen ? raceDef.frozenInitiativePenalty : 0;
 
   return {
     actorId: actor.id,
+    progression,
     effectiveAttributes,
     abilityModifiers,
     proficiencyBonus,
     maxHp,
     armorClass,
-    initiativeModifier: abilityModifiers.DEX + raceDef.initiativeBonus,
+    initiativeModifier:
+      abilityModifiers.DEX +
+      raceDef.initiativeBonus +
+      featInitiativeBonus +
+      jackOfAllTradesBonus +
+      coldBloodInitMod,
+    visionMode: raceDef.visionOverride ?? categoryDef.sharedVision,
+    naturalWeapon: raceDef.naturalWeaponOverride ?? categoryDef.baseNaturalWeapon,
+    mitigationProfile: {
+      immunities: [...immunitiesSet],
+      resistances: [...resistancesSet],
+      vulnerabilities: [],
+    },
     totalLoad,
     maxCarryLoad,
     isOverloaded,
@@ -312,14 +649,22 @@ export function computeActorSheet(actor: ActorState): ComputedActorSheet {
     savingThrowModifiers,
     diseaseSaveBonus: raceDef.diseaseSaveBonus,
     poisonSaveBonus: raceDef.poisonSaveBonus,
-    mentalSaveBonus: raceDef.mentalSaveBonus,
+    mentalSaveBonus: categoryDef.mentalSaveBonus,
+    charmSaveBonus: categoryDef.charmSaveBonus,
+    fearSaveBonus: categoryDef.fearSaveBonus + raceDef.fearSaveBonus,
+    bleedingSaveBonus: categoryDef.bleedingSaveBonus,
+    magicMentalSaveAdvantage: raceDef.magicMentalSaveAdvantage,
+    xpBonusPercent: raceDef.xpBonusPercent,
     checkDcPenalty,
     disadvantageOnChecks,
     disadvantageOnAttacks,
     disadvantageOnSaves,
     blockedActionTags: [...blockedTagsSet],
-    supportsTranceRest: raceDef.supportsTranceRest || classDef.supportsSpiritTrance,
-    maxActiveSummons: classDef.maxActiveSummonsBase,
+    supportsTranceRest:
+      categoryDef.supportsTranceRest ||
+      raceDef.supportsTranceRestOverride ||
+      classDef.supportsSpiritTrance,
+    maxActiveSummons: progression.maxActiveSummons,
   };
 }
 
@@ -355,37 +700,99 @@ function removeConditionById(
 
 export interface DamageOutcome {
   readonly actor: ActorState;
+  readonly effectiveDamage: number;
+  readonly triggeredRelentlessEndurance: boolean;
   readonly enteredAgony: boolean;
   readonly diedPermanently: boolean;
 }
 
 /**
- * Applies damage respecting the non-negotiable project rule:
- * Dropping from >0 HP to 0 HP NEVER kills instantly; the actor enters AGONY
- * and faces Death Saving Throws before permanent death can occur.
+ * Applies damage with full DamageType resistance/immunity mitigation, Troll Fire/Acid
+ * regeneration suppression, Orc Relentless Endurance (1/long rest stay at 1 HP),
+ * and non-instant-death Agony transition.
  */
 export function applyDamageToActor(
   actor: ActorState,
   rawDamage: number,
-  options?: { readonly isCriticalHit?: boolean; readonly causeKey?: string },
+  options?: {
+    readonly damageType?: DamageType;
+    readonly isCriticalHit?: boolean;
+    readonly causeKey?: string;
+    readonly currentClockSeconds?: number;
+  },
 ): DamageOutcome {
   if (!Number.isSafeInteger(rawDamage) || rawDamage < 0) {
     throw new RangeError(`Damage must be a non-negative integer, got ${rawDamage}.`);
   }
   if (actor.vitality.lifeState === 'DEAD' || rawDamage === 0) {
-    return { actor, enteredAgony: false, diedPermanently: false };
+    return {
+      actor,
+      effectiveDamage: 0,
+      triggeredRelentlessEndurance: false,
+      enteredAgony: false,
+      diedPermanently: false,
+    };
+  }
+
+  const sheet = computeActorSheet(actor);
+  const damageType = options?.damageType ?? 'SLASHING';
+  const mitigated = resolveDamageMitigation(rawDamage, damageType, sheet.mitigationProfile);
+  const effectiveDamage = mitigated.effectiveDamage;
+
+  const nextActiveClassStates =
+    damageType === 'FIRE' || damageType === 'ACID'
+      ? {
+          ...actor.activeClassStates,
+          suppressedRegenUntilSecond: (options?.currentClockSeconds ?? 0) + TIME_SECONDS.MINUTE,
+        }
+      : actor.activeClassStates;
+
+  if (effectiveDamage === 0) {
+    return {
+      actor: { ...actor, activeClassStates: nextActiveClassStates },
+      effectiveDamage: 0,
+      triggeredRelentlessEndurance: false,
+      enteredAgony: false,
+      diedPermanently: false,
+    };
   }
 
   const causeKey = options?.causeKey ?? 'damage.unknown';
   const isCriticalHit = options?.isCriticalHit ?? false;
+  const raceDef = getRaceDefinition(actor.raceId);
 
   if (actor.vitality.hpCurrent > 0) {
-    const absorbedByTemp = Math.min(actor.vitality.tempHp, rawDamage);
+    const absorbedByTemp = Math.min(actor.vitality.tempHp, effectiveDamage);
     const nextTempHp = actor.vitality.tempHp - absorbedByTemp;
-    const remainingDamage = rawDamage - absorbedByTemp;
+    const remainingDamage = effectiveDamage - absorbedByTemp;
     const nextHp = Math.max(0, actor.vitality.hpCurrent - remainingDamage);
 
     if (nextHp === 0) {
+      // Check Orc Relentless Endurance (1/long rest stay at 1 HP instead of AGONY)
+      const usedRelentless = actor.racialTraitUses.relentless_endurance ?? 0;
+      if (usedRelentless < raceDef.relentlessEnduranceUsesPerLongRest) {
+        return {
+          actor: {
+            ...actor,
+            activeClassStates: nextActiveClassStates,
+            racialTraitUses: {
+              ...actor.racialTraitUses,
+              relentless_endurance: usedRelentless + 1,
+            },
+            vitality: {
+              ...actor.vitality,
+              hpCurrent: 1,
+              tempHp: 0,
+              lifeState: 'ALIVE',
+            },
+          },
+          effectiveDamage,
+          triggeredRelentlessEndurance: true,
+          enteredAgony: false,
+          diedPermanently: false,
+        };
+      }
+
       const nextConditions = upsertConditionList(
         actor.conditions,
         createAppliedCondition({
@@ -397,6 +804,7 @@ export function applyDamageToActor(
       return {
         actor: {
           ...actor,
+          activeClassStates: nextActiveClassStates,
           conditions: nextConditions,
           vitality: {
             ...actor.vitality,
@@ -406,6 +814,8 @@ export function applyDamageToActor(
             deathSaves: { successes: 0, failures: 0 },
           },
         },
+        effectiveDamage,
+        triggeredRelentlessEndurance: false,
         enteredAgony: true,
         diedPermanently: false,
       };
@@ -414,18 +824,21 @@ export function applyDamageToActor(
     return {
       actor: {
         ...actor,
+        activeClassStates: nextActiveClassStates,
         vitality: {
           ...actor.vitality,
           hpCurrent: nextHp,
           tempHp: nextTempHp,
         },
       },
+      effectiveDamage,
+      triggeredRelentlessEndurance: false,
       enteredAgony: false,
       diedPermanently: false,
     };
   }
 
-  // Actor is already at 0 HP (AGONY or STABILIZED): damage adds death save failure(s)
+  // Already at 0 HP (AGONY or STABILIZED)
   const addedFailures = isCriticalHit ? 2 : 1;
   const totalFailures = Math.min(3, actor.vitality.deathSaves.failures + addedFailures);
   const diedPermanently = totalFailures >= 3;
@@ -440,6 +853,7 @@ export function applyDamageToActor(
   return {
     actor: {
       ...actor,
+      activeClassStates: nextActiveClassStates,
       conditions: nextConditions,
       vitality: {
         ...actor.vitality,
@@ -451,6 +865,8 @@ export function applyDamageToActor(
         causeOfDeathKey: diedPermanently ? causeKey : null,
       },
     },
+    effectiveDamage,
+    triggeredRelentlessEndurance: false,
     enteredAgony: actor.vitality.lifeState === 'STABILIZED' && !diedPermanently,
     diedPermanently,
   };
@@ -594,7 +1010,169 @@ export function healActor(actor: ActorState, amount: number): ActorState {
   };
 }
 
-// Commands for Actor creation, checks (including Agony penalties), combat damage, inventory, and conditions
+export interface LevelAdvancementChoice {
+  readonly abilityIncreases?: Partial<Record<AbilityId, number>>;
+  readonly featId?: string;
+}
+
+export function awardActorExperience(
+  actor: ActorState,
+  baseXp: number,
+  milestoneChoicesByLevel?: Readonly<Record<number, LevelAdvancementChoice>>,
+): { readonly actor: ActorState; readonly xpAwarded: number; readonly previousLevel: number } {
+  const sheet = computeActorSheet(actor);
+  const xpAwarded = calculateAwardedXp(baseXp, sheet.xpBonusPercent);
+  const nextXp = actor.experiencePoints + xpAwarded;
+  const targetLevel = Math.max(actor.level, resolveLevelFromXp(nextXp));
+
+  if (targetLevel === actor.level) {
+    return {
+      actor: { ...actor, experiencePoints: nextXp },
+      xpAwarded,
+      previousLevel: actor.level,
+    };
+  }
+
+  let updatedBaseAttrs = { ...actor.baseAttributes };
+  const updatedFeats = [...actor.feats];
+
+  for (let lvl = actor.level + 1; lvl <= targetLevel; lvl += 1) {
+    if ((ASI_OR_FEAT_LEVELS as readonly number[]).includes(lvl)) {
+      const choice = milestoneChoicesByLevel?.[lvl];
+      if (choice?.featId !== undefined) {
+        if (FEAT_CATALOG[choice.featId] === undefined) {
+          throw new CommandRejectedError(
+            'INVALID_COMMAND_PAYLOAD',
+            `error.feat.unknown:${choice.featId}`,
+          );
+        }
+        updatedFeats.push(choice.featId);
+      } else if (choice?.abilityIncreases !== undefined) {
+        let totalInc = 0;
+        const nextAttrs = { ...updatedBaseAttrs };
+        for (const ab of ABILITY_IDS) {
+          const inc = choice.abilityIncreases[ab] ?? 0;
+          if (inc < 0 || inc > 2) {
+            throw new CommandRejectedError('INVALID_ATTRIBUTES', 'error.asi.invalid_increment');
+          }
+          totalInc += inc;
+          nextAttrs[ab] += inc;
+        }
+        if (totalInc !== 2) {
+          throw new CommandRejectedError('INVALID_ATTRIBUTES', 'error.asi.must_sum_to_two');
+        }
+        updatedBaseAttrs = nextAttrs;
+      }
+    }
+  }
+
+  const tempActor: ActorState = {
+    ...actor,
+    level: targetLevel,
+    experiencePoints: nextXp,
+    baseAttributes: updatedBaseAttrs,
+    feats: updatedFeats,
+  };
+  const nextSheet = computeActorSheet(tempActor);
+  const hpGain = Math.max(0, nextSheet.maxHp - sheet.maxHp);
+  const freshMaxPools = createInitialDualResources(
+    actor.classId,
+    actor.raceId,
+    targetLevel,
+    nextSheet.effectiveAttributes,
+  );
+
+  return {
+    actor: {
+      ...tempActor,
+      vitality: {
+        ...tempActor.vitality,
+        hpBaseMax: nextSheet.maxHp,
+        hpCurrent:
+          tempActor.vitality.lifeState === 'ALIVE'
+            ? Math.min(nextSheet.maxHp, tempActor.vitality.hpCurrent + hpGain)
+            : tempActor.vitality.hpCurrent,
+      },
+      classResources: {
+        primary: {
+          ...freshMaxPools.primary,
+          reserved: actor.classResources.primary.reserved,
+          current: Math.min(
+            freshMaxPools.primary.max - actor.classResources.primary.reserved,
+            actor.classResources.primary.current +
+              Math.max(0, freshMaxPools.primary.max - actor.classResources.primary.max),
+          ),
+        },
+        secondary: {
+          ...freshMaxPools.secondary,
+          reserved: actor.classResources.secondary.reserved,
+          current: Math.min(
+            freshMaxPools.secondary.max - actor.classResources.secondary.reserved,
+            actor.classResources.secondary.current +
+              Math.max(0, freshMaxPools.secondary.max - actor.classResources.secondary.max),
+          ),
+        },
+      },
+    },
+    xpAwarded,
+    previousLevel: actor.level,
+  };
+}
+
+export function performActorRest(
+  actor: ActorState,
+  restKind: 'SHORT_REST' | 'TRANCE' | 'LONG_REST',
+): ActorState {
+  if (actor.vitality.lifeState === 'DEAD') {
+    throw new CommandRejectedError('ACTOR_DEAD', `error.actor.dead:${actor.id}`);
+  }
+  const sheet = computeActorSheet(actor);
+  if (restKind === 'TRANCE' && !sheet.supportsTranceRest) {
+    throw new CommandRejectedError('INVALID_COMMAND_PAYLOAD', 'error.rest.trance_not_supported');
+  }
+
+  const effectiveRest = restKind === 'TRANCE' ? 'LONG_REST' : restKind;
+  const raceDef = getRaceDefinition(actor.raceId);
+
+  const nextResources = recoverDualResourcesOnRest(actor, sheet.effectiveAttributes, effectiveRest);
+
+  if (effectiveRest === 'LONG_REST') {
+    const cleanedConditions = actor.conditions.filter(
+      (c) => c.conditionId !== 'WOUNDED' && c.conditionId !== 'AGONY',
+    );
+    return {
+      ...actor,
+      conditions: cleanedConditions,
+      racialTraitUses: {},
+      activeClassStates: {
+        ...actor.activeClassStates,
+        furyActive: false,
+      },
+      classResources: nextResources,
+      vitality: {
+        ...actor.vitality,
+        hpCurrent: sheet.maxHp,
+        lifeState: 'ALIVE',
+        deathSaves: { successes: 0, failures: 0 },
+      },
+    };
+  }
+
+  // SHORT_REST (1h): heals baseline + Troll racial bonus (level + CON_mod)
+  const trollBonus =
+    raceDef.shortRestBonusHpPerLevel > 0
+      ? actor.level * raceDef.shortRestBonusHpPerLevel + Math.max(0, sheet.abilityModifiers.CON)
+      : 0;
+  const baseShortRestHeal = Math.max(1, Math.floor(sheet.maxHp * 0.25)) + trollBonus;
+  const healed = healActor(actor, baseShortRestHeal);
+
+  return {
+    ...healed,
+    classResources: nextResources,
+  };
+}
+
+// Commands for Actor creation, checks, combat damage, inventory, and conditions
 
 export type CreateProtagonistCommand = GameCommand<
   'CREATE_PROTAGONIST',
@@ -603,9 +1181,12 @@ export type CreateProtagonistCommand = GameCommand<
     readonly name: string;
     readonly raceId: RaceId;
     readonly classId: ClassId;
+    readonly subclassOrPactId?: string | null;
     readonly baseAttributes: AbilityScores;
+    readonly chosenRacialAttributes?: readonly AbilityId[];
     readonly attributeMethod: AttributeGenerationMethod;
     readonly extraSkillProficiencies?: readonly SkillId[];
+    readonly skillExpertise?: readonly SkillId[];
     readonly initialInventory?: readonly InventoryItem[];
   }
 >;
@@ -619,6 +1200,7 @@ export type PerformActorCheckCommand = GameCommand<
     readonly baseDcOrAc: number;
     readonly skillId?: SkillId;
     readonly abilityId?: AbilityId;
+    readonly isMagicalMentalEffect?: boolean;
     readonly extraModifiers?: readonly RollModifier[];
     readonly advantageSources?: number;
     readonly disadvantageSources?: number;
@@ -631,6 +1213,7 @@ export type ApplyActorDamageCommand = GameCommand<
   {
     readonly actorId: string;
     readonly amount: number;
+    readonly damageType?: DamageType;
     readonly isCriticalHit?: boolean;
     readonly causeKey: string;
   }
@@ -675,13 +1258,39 @@ export type ApplyActorConditionCommand = GameCommand<
 
 function advanceActorConditionsOnTimeHook(ctx: TurnExecutionContext, deltaSeconds: number): void {
   const diceRng = ctx.getRng('dice');
+  const currentTotalSeconds = ctx.getClock().totalSeconds;
+  const previousTotalSeconds = currentTotalSeconds - deltaSeconds;
+  const crossedMinutes =
+    Math.floor(currentTotalSeconds / TIME_SECONDS.MINUTE) -
+    Math.floor(previousTotalSeconds / TIME_SECONDS.MINUTE);
 
-  for (const actor of ctx.listActors()) {
-    if (actor.vitality.lifeState === 'DEAD' || actor.conditions.length === 0) {
+  for (let actor of ctx.listActors()) {
+    if (actor.vitality.lifeState === 'DEAD') {
       continue;
     }
 
+    const raceDef = getRaceDefinition(actor.raceId);
     const sheet = computeActorSheet(actor);
+
+    // Out-of-combat Troll blood regeneration (1 HP/min unless BURNED or recent Fire/Acid)
+    if (
+      ctx.getCombatRound() === null &&
+      crossedMinutes > 0 &&
+      raceDef.outOfCombatRegenHpPerMinute > 0 &&
+      actor.vitality.hpCurrent > 0 &&
+      actor.vitality.hpCurrent < sheet.maxHp &&
+      !actor.conditions.some((c) => c.conditionId === 'BURNED') &&
+      currentTotalSeconds >= (actor.activeClassStates.suppressedRegenUntilSecond ?? 0)
+    ) {
+      const regenAmount = crossedMinutes * raceDef.outOfCombatRegenHpPerMinute;
+      actor = healActor(actor, regenAmount);
+      ctx.setActor(actor);
+    }
+
+    if (actor.conditions.length === 0) {
+      continue;
+    }
+
     const updatedConditions: AppliedCondition[] = [];
     let mutated = false;
 
@@ -691,7 +1300,6 @@ function advanceActorConditionsOnTimeHook(ctx: TurnExecutionContext, deltaSecond
         continue;
       }
 
-      // 1. Timed condition countdown
       if (cond.remainingSeconds !== null) {
         const left = cond.remainingSeconds - deltaSeconds;
         if (left <= 0) {
@@ -711,7 +1319,6 @@ function advanceActorConditionsOnTimeHook(ctx: TurnExecutionContext, deltaSecond
         continue;
       }
 
-      // 2. Disease progression checks
       if (def.diseaseProgression !== undefined) {
         const prog = def.diseaseProgression;
         let totalElapsed = cond.elapsedDiseaseSeconds + deltaSeconds;
@@ -806,8 +1413,17 @@ export function registerActorCommands(registry: CommandRegistry): CommandRegistr
       classId: cmd.payload.classId,
       baseAttributes: cmd.payload.baseAttributes,
       attributeMethod: cmd.payload.attributeMethod,
+      ...(cmd.payload.subclassOrPactId !== undefined
+        ? { subclassOrPactId: cmd.payload.subclassOrPactId }
+        : {}),
+      ...(cmd.payload.chosenRacialAttributes !== undefined
+        ? { chosenRacialAttributes: cmd.payload.chosenRacialAttributes }
+        : {}),
       ...(cmd.payload.extraSkillProficiencies !== undefined
         ? { extraSkillProficiencies: cmd.payload.extraSkillProficiencies }
+        : {}),
+      ...(cmd.payload.skillExpertise !== undefined
+        ? { skillExpertise: cmd.payload.skillExpertise }
         : {}),
       ...(cmd.payload.initialInventory !== undefined
         ? { initialInventory: cmd.payload.initialInventory }
@@ -833,7 +1449,8 @@ export function registerActorCommands(registry: CommandRegistry): CommandRegistr
     } else if (cmd.payload.abilityId !== undefined) {
       const modValue =
         cmd.payload.category === 'SAVING_THROW'
-          ? sheet.savingThrowModifiers[cmd.payload.abilityId]
+          ? sheet.savingThrowModifiers[cmd.payload.abilityId] +
+            (cmd.payload.isMagicalMentalEffect === true ? sheet.mentalSaveBonus : 0)
           : sheet.abilityModifiers[cmd.payload.abilityId];
       modifiers.push({
         sourceKey: `ability.${cmd.payload.abilityId.toLowerCase()}`,
@@ -845,6 +1462,13 @@ export function registerActorCommands(registry: CommandRegistry): CommandRegistr
       modifiers.push(...cmd.payload.extraModifiers);
     }
 
+    const gnomishMagicAdv =
+      cmd.payload.category === 'SAVING_THROW' &&
+      cmd.payload.isMagicalMentalEffect === true &&
+      sheet.magicMentalSaveAdvantage &&
+      cmd.payload.abilityId !== undefined &&
+      ['INT', 'WIS', 'CHA'].includes(cmd.payload.abilityId);
+
     const conditionDisadvantage =
       (cmd.payload.category === 'ATTACK_ROLL' && sheet.disadvantageOnAttacks) ||
       (cmd.payload.category === 'SAVING_THROW' && sheet.disadvantageOnSaves) ||
@@ -853,19 +1477,50 @@ export function registerActorCommands(registry: CommandRegistry): CommandRegistr
         cmd.payload.category === 'CONTEST') &&
         sheet.disadvantageOnChecks);
 
-    // Agony and active physical/mental states increase target DC for actions attempted by the actor
     const effectiveTarget =
       cmd.payload.category === 'ATTACK_ROLL'
         ? cmd.payload.baseDcOrAc
         : cmd.payload.baseDcOrAc + sheet.checkDcPenalty;
 
-    const result = rollD20Check(ctx.getRng('dice'), {
+    let result = rollD20Check(ctx.getRng('dice'), {
       category: cmd.payload.category,
       targetDcOrAc: effectiveTarget,
       modifiers,
-      advantageSources: cmd.payload.advantageSources ?? 0,
+      advantageSources: (cmd.payload.advantageSources ?? 0) + (gnomishMagicAdv ? 1 : 0),
       disadvantageSources: (cmd.payload.disadvantageSources ?? 0) + (conditionDisadvantage ? 1 : 0),
     });
+
+    // Rogue Level 11+ Reliable Talent: natural 2..9 on proficient skill checks floor at 10 (nat 1 remains CRITICAL_FAILURE)
+    if (
+      cmd.payload.skillId !== undefined &&
+      actor.skillProficiencies.includes(cmd.payload.skillId) &&
+      sheet.progression.hasReliableTalent &&
+      result.naturalRoll >= 2 &&
+      result.naturalRoll < 10
+    ) {
+      const elevatedTotal = 10 + result.modifiersTotal;
+      const evaluated = evaluateD20Outcome(10, elevatedTotal, effectiveTarget);
+      result = {
+        ...result,
+        naturalRoll: 10,
+        total: elevatedTotal,
+        outcome: evaluated.outcome,
+        succeeded: evaluated.succeeded,
+      };
+    }
+
+    // Warrior Level 15+ Superior Critical (19-20 on attack rolls)
+    if (
+      cmd.payload.category === 'ATTACK_ROLL' &&
+      result.naturalRoll >= sheet.progression.criticalHitMinNaturalRoll &&
+      result.naturalRoll < 20
+    ) {
+      result = {
+        ...result,
+        outcome: 'CRITICAL_SUCCESS',
+        succeeded: true,
+      };
+    }
 
     ctx.emitEvent({
       type: 'DICE_CHECK_ROLLED',
@@ -886,10 +1541,12 @@ export function registerActorCommands(registry: CommandRegistry): CommandRegistr
     }
 
     const outcome = applyDamageToActor(actor, cmd.payload.amount, {
+      ...(cmd.payload.damageType !== undefined ? { damageType: cmd.payload.damageType } : {}),
       ...(cmd.payload.isCriticalHit !== undefined
         ? { isCriticalHit: cmd.payload.isCriticalHit }
         : {}),
       causeKey: cmd.payload.causeKey,
+      currentClockSeconds: ctx.getClock().totalSeconds,
     });
     ctx.setActor(outcome.actor);
 

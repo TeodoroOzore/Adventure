@@ -1,8 +1,7 @@
 /**
- * Pure domain contracts for Actors (protagonist, future companions/summons, NPCs),
- * racial categories, classes, skills, inventory load, conditions, and death saves.
- * Stored in core contracts so GameState, persistence, and i18n share strict types
- * without violating downward layer dependencies.
+ * Pure domain contracts for Actors (protagonist, companions/summons, NPCs),
+ * racial categories, classes, dual resources, damage types, weapons, skills,
+ * inventory load, conditions, progression (1..20), and death saves.
  */
 
 export const ABILITY_IDS = ['STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA'] as const;
@@ -35,6 +34,48 @@ export const SKILL_IDS = [
 ] as const;
 export type SkillId = (typeof SKILL_IDS)[number];
 
+export const DAMAGE_TYPES = [
+  'SLASHING',
+  'PIERCING',
+  'BLUDGEONING',
+  'FIRE',
+  'COLD',
+  'LIGHTNING',
+  'POISON',
+  'ACID',
+  'NECROTIC',
+  'RADIANT',
+  'PSYCHIC',
+  'ARCANE',
+] as const;
+export type DamageType = (typeof DAMAGE_TYPES)[number];
+
+export const PHYSICAL_DAMAGE_TYPES: readonly DamageType[] = [
+  'SLASHING',
+  'PIERCING',
+  'BLUDGEONING',
+] as const;
+
+export const WEAPON_PROFICIENCY_GROUPS = [
+  'SIMPLE',
+  'MARTIAL',
+  'FINESSE',
+  'HEAVY',
+  'RANGED',
+  'STAFF_AND_FOCUS',
+  'NATURAL',
+] as const;
+export type WeaponProficiencyGroup = (typeof WEAPON_PROFICIENCY_GROUPS)[number];
+
+export const VISION_MODES = [
+  'NORMAL',
+  'LOW_LIGHT',
+  'DARKVISION',
+  'SUPERIOR_DARKVISION',
+  'MARINE_DARKVISION',
+] as const;
+export type VisionMode = (typeof VISION_MODES)[number];
+
 export const RACE_CATEGORIES = ['HUME', 'ELF', 'ORCUS', 'FERAL'] as const;
 export type RaceCategoryId = (typeof RACE_CATEGORIES)[number];
 
@@ -60,6 +101,9 @@ export const RACE_IDS = [
 ] as const;
 export type RaceId = (typeof RACE_IDS)[number];
 
+export const CLASS_ARCHETYPES = ['MARTIAL', 'MYSTIC', 'HYBRID'] as const;
+export type ClassArchetype = (typeof CLASS_ARCHETYPES)[number];
+
 export const CLASS_IDS = [
   'WARRIOR',
   'MONK',
@@ -77,6 +121,34 @@ export const CLASS_IDS = [
   'SHAMAN',
 ] as const;
 export type ClassId = (typeof CLASS_IDS)[number];
+
+export const CLASS_RESOURCE_IDS = [
+  'VIGOR',
+  'MANA',
+  'ADRENALINE',
+  'SUBTERFUGE',
+  'KI',
+  'FURY',
+  'CONCENTRATION',
+  'FAITH',
+  'METAMAGIC',
+  'FAVOR',
+  'BOND',
+  'WILD_ESSENCE',
+] as const;
+export type ClassResourceId = (typeof CLASS_RESOURCE_IDS)[number];
+
+export interface ClassResourceState {
+  readonly id: ClassResourceId;
+  readonly current: number;
+  readonly max: number;
+  readonly reserved: number;
+}
+
+export interface DualClassResources {
+  readonly primary: ClassResourceState;
+  readonly secondary: ClassResourceState;
+}
 
 export const ACTOR_KINDS = [
   'PROTAGONIST',
@@ -157,6 +229,8 @@ export interface InventoryItem {
   readonly shieldAcBonus: number;
   readonly weaponDamageSides: 4 | 6 | 8 | 10 | 12 | null;
   readonly weaponDamageCount: number;
+  readonly weaponDamageType?: DamageType | null;
+  readonly weaponProficiencyGroup?: WeaponProficiencyGroup | null;
   readonly isFinesseWeapon: boolean;
 }
 
@@ -176,6 +250,15 @@ export interface ActorVitalityState {
   readonly causeOfDeathKey: string | null;
 }
 
+export interface ActorActiveClassStates {
+  readonly furyActive: boolean;
+  readonly wildShapeFormId: string | null;
+  readonly markedTargetIds: readonly string[];
+  readonly activeTotemIds: readonly string[];
+  readonly imbuedElement: DamageType | null;
+  readonly suppressedRegenUntilSecond: number | null;
+}
+
 export interface ActorState {
   readonly id: string;
   readonly name: string;
@@ -184,11 +267,19 @@ export interface ActorState {
   readonly raceCategory: RaceCategoryId;
   readonly raceId: RaceId;
   readonly classId: ClassId;
+  readonly subclassOrPactId: string | null;
   readonly level: number;
+  readonly experiencePoints: number;
   readonly baseAttributes: AbilityScores;
+  readonly chosenRacialAttributes: readonly AbilityId[];
   readonly attributeMethod: AttributeGenerationMethod;
   readonly skillProficiencies: readonly SkillId[];
+  readonly skillExpertise: readonly SkillId[];
   readonly savingThrowProficiencies: readonly AbilityId[];
+  readonly feats: readonly string[];
+  readonly classResources: DualClassResources;
+  readonly racialTraitUses: Readonly<Record<string, number>>;
+  readonly activeClassStates: ActorActiveClassStates;
   readonly vitality: ActorVitalityState;
   readonly inventory: readonly InventoryItem[];
   readonly equipment: EquippedItems;

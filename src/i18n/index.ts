@@ -2,7 +2,9 @@ import type {
   AbilityId,
   CalendarSnapshot,
   ClassId,
+  ClassResourceId,
   D20CheckResult,
+  DamageType,
   FallenHeroMemorial,
   LifeState,
   RaceCategoryId,
@@ -95,6 +97,26 @@ export function getSkillLabel(skill: SkillId, locale: SupportedLocale = DEFAULT_
   switch (locale) {
     case 'es':
       return esCharacterDictionary.skills[skill];
+  }
+}
+
+export function getDamageTypeLabel(
+  damageType: DamageType,
+  locale: SupportedLocale = DEFAULT_LOCALE,
+): string {
+  switch (locale) {
+    case 'es':
+      return esCharacterDictionary.damageTypes[damageType];
+  }
+}
+
+export function getClassResourceLabel(
+  resourceId: ClassResourceId,
+  locale: SupportedLocale = DEFAULT_LOCALE,
+): string {
+  switch (locale) {
+    case 'es':
+      return esCharacterDictionary.classResources[resourceId];
   }
 }
 
