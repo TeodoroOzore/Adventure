@@ -1,4 +1,5 @@
-import { CORE_LAYER_ID } from '../core/index.js';
+import { CORE_LAYER_ID, createCoreCommandRegistry } from '../core/index.js';
+import { registerDiceCommands } from './dice/index.js';
 
 /**
  * RPG rules layer boundary.
@@ -6,3 +7,9 @@ import { CORE_LAYER_ID } from '../core/index.js';
  */
 export const RULES_LAYER_ID = 'rules' as const;
 export const RULES_DEPENDS_ON = [CORE_LAYER_ID] as const;
+
+export * from './dice/index.js';
+
+export function createRulesCommandRegistry() {
+  return registerDiceCommands(createCoreCommandRegistry());
+}

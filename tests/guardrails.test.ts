@@ -152,6 +152,32 @@ describe('Project Architectural and Worldbuilding Guardrails', () => {
     }
   });
 
+  it('enforces strict downward dependency hierarchy inside engine layers', () => {
+    const coreFiles = collectFiles(join(SRC_DIR, 'core'), ['.ts']);
+    const forbiddenFromCore = [/from\s+['"][^'"]*\/(rules|procgen|systems|persistence|i18n|cli)\//];
+    for (const file of coreFiles) {
+      const content = readFileSync(file, 'utf-8');
+      for (const pattern of forbiddenFromCore) {
+        expect(
+          pattern.test(content),
+          `Illegal upward import (${pattern}) in ${relative(ROOT_DIR, file)}`,
+        ).toBe(false);
+      }
+    }
+
+    const rulesFiles = collectFiles(join(SRC_DIR, 'rules'), ['.ts']);
+    const forbiddenFromRules = [/from\s+['"][^'"]*\/(procgen|systems|persistence|i18n|cli)\//];
+    for (const file of rulesFiles) {
+      const content = readFileSync(file, 'utf-8');
+      for (const pattern of forbiddenFromRules) {
+        expect(
+          pattern.test(content),
+          `Illegal upward import (${pattern}) in ${relative(ROOT_DIR, file)}`,
+        ).toBe(false);
+      }
+    }
+  });
+
   it('resolves base i18n bootstrap message cleanly', () => {
     expect(getBootstrapMessage('es')).toContain('text-adventure');
   });

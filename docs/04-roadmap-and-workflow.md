@@ -13,10 +13,10 @@ Construimos el juego como ingenieros de sistemas de videojuegos: **de los cimien
 - Blindaje de reglas permanentes en `AGENTS.md`, `.agents/rules/` y tests guardianes automatizados (`tests/guardrails.test.ts`).
 - Documentacion base de vision, arquitectura, generacion procedural y hoja de ruta.
 
-### Fase 1: Cimientos del Motor Determinista (Core + Dados + Reloj)
+### Fase 1: Cimientos del Motor Determinista (Core + Dados + Reloj) (Completada)
 - Modulo PRNG determinista con derivacion jerarquica por *seed* y serializacion de estado.
 - Motor matematico de dados estilo SRD d20 (`d4` a `d20`, modificadores, ventaja/desventaja, `Exito Critico (20)` y `Fallo Critico (1)`).
-- Reloj global de tiempo (turnos, horas, dias) y contadores de recursos base.
+- Reloj global de tiempo (turnos, horas, dias, ciclo dia/noche, etc.) y contadores de recursos base (comida, agua, dinero, etc.).
 - Bus puro de `GameCommand` -> `GameState` + `GameEvent[]`.
 
 ### Fase 2: El Aventurero, Estados y Persistencia Ironman

@@ -2,9 +2,37 @@
   "appTitle": "text-adventure",
   "bootstrapReady": "Entorno base inicializado correctamente. Modo local y determinista activo.",
   "diceOutcome": {
-    "criticalSuccess": "Exito Critico (20)",
-    "success": "Exito",
-    "failure": "Fallo",
-    "criticalFailure": "Fallo Critico (1)"
+    "CRITICAL_SUCCESS": "Éxito Crítico (20)",
+    "SUCCESS": "Éxito",
+    "FAILURE": "Fallo",
+    "CRITICAL_FAILURE": "Fallo Crítico (1)"
+  },
+  "rollMode": {
+    "NORMAL": "Normal",
+    "ADVANTAGE": "Ventaja",
+    "DISADVANTAGE": "Desventaja"
+  },
+  "diceLabels": {
+    "checkPrefix": "Tirada",
+    "vsTarget": "vs CD/CA",
+    "discarded": "descarta"
+  },
+  "calendar": {
+    "year": "Año",
+    "day": "Día",
+    "seasons": {
+      "SPRING": "Primavera",
+      "SUMMER": "Verano",
+      "AUTUMN": "Otoño",
+      "WINTER": "Invierno"
+    },
+    "dayPhases": {
+      "DEEP_NIGHT": "Madrugada",
+      "DAWN": "Amanecer",
+      "MORNING": "Mañana",
+      "AFTERNOON": "Tarde",
+      "DUSK": "Atardecer",
+      "NIGHT": "Noche"
+    }
   }
 }
