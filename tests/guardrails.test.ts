@@ -176,6 +176,17 @@ describe('Project Architectural and Worldbuilding Guardrails', () => {
         ).toBe(false);
       }
     }
+    const persistenceFiles = collectFiles(join(SRC_DIR, 'persistence'), ['.ts']);
+    const forbiddenFromPersistence = [/from\s+['"][^'"]*\/(rules|procgen|systems|i18n|cli)\//];
+    for (const file of persistenceFiles) {
+      const content = readFileSync(file, 'utf-8');
+      for (const pattern of forbiddenFromPersistence) {
+        expect(
+          pattern.test(content),
+          `Illegal upward import (${pattern}) in ${relative(ROOT_DIR, file)}`,
+        ).toBe(false);
+      }
+    }
   });
 
   it('resolves base i18n bootstrap message cleanly', () => {

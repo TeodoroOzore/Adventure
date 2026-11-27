@@ -19,7 +19,7 @@ Construimos el juego como ingenieros de sistemas de videojuegos: **de los cimien
 - Reloj global de tiempo (turnos, horas, dias, ciclo dia/noche, etc.) y contadores de recursos base (comida, agua, dinero, etc.).
 - Bus puro de `GameCommand` -> `GameState` + `GameEvent[]`.
 
-### Fase 2: El Aventurero, Estados y Persistencia Ironman
+### Fase 2: El Aventurero, Estados y Persistencia Ironman (Completada)
 - Modelo de entidad `Actor` extensible (protagonista hoy; aliados/companeros/subordinados/familiares manana).
 - Sistema de atributos, habilidades, puntos de golpe, umbrales de colapso y **tiradas de salvacion** previas a la muerte definitiva.
 - Primer conjunto base de **razas** y **clases** diferenciadas mecanicamente.

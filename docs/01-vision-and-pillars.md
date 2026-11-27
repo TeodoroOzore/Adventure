@@ -8,6 +8,15 @@ El juego situa al jugador en un universo original de **fantasia medieval oscura 
 
 El jugador crea y encarna a **un unico aventurero**, eligiendo entre distintas **razas** y **clases** que definen capacidades, percepciones, afinidades y opciones contextuales. La arquitectura contempla desde su base la futura incorporacion de **aliados, companeros, subordinados o familiares** que acompanen al protagonista.
 
+### Taxonomia de Razas (4 categorias, 14 razas)
+- **Hume**: Humano, Enano, Goliat (gigantes de 2 a 3 metros) y Gnomo.
+- **Elfos**: Alto Elfo, Elfo Oscuro, Elfo Silvano y Elfo Oceanico.
+- **Orcus**: Orco, Troll y Goblin.
+- **Feral**: Saurio (hombre lagarto), Ratosh (hombre rata) y Galik (hombre felino).
+
+### Catalogo de Clases (14 clases)
+- Guerrero, Monje, Paladin, Sacerdote, Explorador, Picaro, Mago, Hechicero, Bardo, Brujo, Barbaro, Druida, Convocador y Chaman.
+
 Segun la *seed* utilizada, el mundo generado articula y combina distintos arquetipos de experiencia:
 - Exploracion de mazmorras y ruinas olvidadas.
 - Intriga politica, espionaje y conspiraciones urbanas.

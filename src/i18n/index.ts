@@ -1,9 +1,17 @@
 import type {
+  AbilityId,
   CalendarSnapshot,
+  ClassId,
   D20CheckResult,
+  FallenHeroMemorial,
+  LifeState,
+  RaceCategoryId,
+  RaceId,
   RollOutcome,
+  SkillId,
   SupportedLocale,
 } from '../core/index.js';
+import esCharacterDictionary from './es/character.json' with { type: 'json' };
 import esSystemDictionary from './es/system.json' with { type: 'json' };
 
 /**
@@ -70,5 +78,84 @@ export function formatCalendarSnapshot(
       const ss = padTwoDigits(calendar.second);
       return `${cal.year} ${calendar.year}, ${seasonName}, ${cal.day} ${calendar.dayOfSeason} - ${hh}:${mm}:${ss} (${phaseName})`;
     }
+  }
+}
+
+export function getAbilityLabel(
+  ability: AbilityId,
+  locale: SupportedLocale = DEFAULT_LOCALE,
+): string {
+  switch (locale) {
+    case 'es':
+      return esCharacterDictionary.abilities[ability];
+  }
+}
+
+export function getSkillLabel(skill: SkillId, locale: SupportedLocale = DEFAULT_LOCALE): string {
+  switch (locale) {
+    case 'es':
+      return esCharacterDictionary.skills[skill];
+  }
+}
+
+export function getRaceCategoryLabel(
+  category: RaceCategoryId,
+  locale: SupportedLocale = DEFAULT_LOCALE,
+): string {
+  switch (locale) {
+    case 'es':
+      return esCharacterDictionary.raceCategories[category];
+  }
+}
+
+export function getRaceLabel(raceId: RaceId, locale: SupportedLocale = DEFAULT_LOCALE): string {
+  switch (locale) {
+    case 'es':
+      return esCharacterDictionary.races[raceId];
+  }
+}
+
+export function getClassLabel(classId: ClassId, locale: SupportedLocale = DEFAULT_LOCALE): string {
+  switch (locale) {
+    case 'es':
+      return esCharacterDictionary.classes[classId];
+  }
+}
+
+export function getLifeStateLabel(
+  lifeState: LifeState,
+  locale: SupportedLocale = DEFAULT_LOCALE,
+): string {
+  switch (locale) {
+    case 'es':
+      return esCharacterDictionary.lifeStates[lifeState];
+  }
+}
+
+export function getConditionLabel(
+  conditionId: string,
+  locale: SupportedLocale = DEFAULT_LOCALE,
+): string {
+  switch (locale) {
+    case 'es': {
+      const dict = esCharacterDictionary.conditions as Readonly<Record<string, string>>;
+      return dict[conditionId] ?? conditionId;
+    }
+  }
+}
+
+export function formatFallenHeroEpitaph(
+  memorial: FallenHeroMemorial,
+  locale: SupportedLocale = DEFAULT_LOCALE,
+): string {
+  switch (locale) {
+    case 'es':
+      return esCharacterDictionary.cemetery.epitaphTemplate
+        .replace('{name}', memorial.name)
+        .replace('{race}', getRaceLabel(memorial.raceId, locale))
+        .replace('{class}', getClassLabel(memorial.classId, locale))
+        .replace('{level}', memorial.level.toString())
+        .replace('{turn}', memorial.finalTurnNumber.toString())
+        .replace('{seed}', memorial.masterSeed);
   }
 }

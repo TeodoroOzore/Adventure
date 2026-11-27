@@ -1,3 +1,4 @@
+import type { ActorState, ConditionCategory, LifeState } from '../contracts/actor.js';
 import type { CheckCategory, D20CheckResult, DicePoolResult } from '../contracts/dice.js';
 import {
   type CreateResourcePoolInput,
@@ -35,12 +36,16 @@ export interface GameState {
   readonly combatRound: number | null;
   readonly rngStreams: Readonly<Record<string, RngState>>;
   readonly resources: Readonly<Record<string, ResourcePool>>;
+  readonly protagonistId: string | null;
+  readonly partyCompanionIds: readonly string[];
+  readonly actors: Readonly<Record<string, ActorState>>;
 }
 
 export interface CreateInitialGameStateInput {
   readonly seed: string;
   readonly clock?: CreateWorldClockOptions;
   readonly initialResources?: readonly CreateResourcePoolInput[];
+  readonly initialProtagonist?: ActorState;
 }
 
 export type CommandRejectionCode =
@@ -49,7 +54,15 @@ export type CommandRejectionCode =
   | 'INVALID_DURATION'
   | 'RESOURCE_NOT_FOUND'
   | 'INSUFFICIENT_RESOURCE'
-  | 'COMBAT_STATE_CONFLICT';
+  | 'COMBAT_STATE_CONFLICT'
+  | 'ACTOR_NOT_FOUND'
+  | 'ACTOR_ALREADY_EXISTS'
+  | 'PROTAGONIST_ALREADY_CREATED'
+  | 'ACTOR_DEAD'
+  | 'ACTOR_NOT_DYING'
+  | 'INVALID_ATTRIBUTES'
+  | 'ITEM_NOT_FOUND'
+  | 'INVALID_EQUIPMENT_SLOT';
 
 export class CommandRejectedError extends Error {
   public readonly reasonCode: CommandRejectionCode;
@@ -108,6 +121,41 @@ export interface DicePoolRolledEvent {
   readonly result: DicePoolResult;
 }
 
+export interface ActorCreatedEvent {
+  readonly type: 'ACTOR_CREATED';
+  readonly actorId: string;
+  readonly name: string;
+  readonly isProtagonist: boolean;
+}
+
+export interface ActorVitalityChangedEvent {
+  readonly type: 'ACTOR_VITALITY_CHANGED';
+  readonly actorId: string;
+  readonly previousHp: number;
+  readonly currentHp: number;
+  readonly previousLifeState: LifeState;
+  readonly currentLifeState: LifeState;
+  readonly deathSaveSuccesses: number;
+  readonly deathSaveFailures: number;
+  readonly reasonKey: string;
+}
+
+export interface ActorConditionChangedEvent {
+  readonly type: 'ACTOR_CONDITION_CHANGED';
+  readonly actorId: string;
+  readonly conditionId: string;
+  readonly category: ConditionCategory;
+  readonly change: 'APPLIED' | 'UPDATED' | 'REMOVED' | 'EXPIRED' | 'WORSENED';
+  readonly severity: number;
+}
+
+export interface ActorDiedPermanentlyEvent {
+  readonly type: 'ACTOR_DIED_PERMANENTLY';
+  readonly actorId: string;
+  readonly isProtagonist: boolean;
+  readonly causeOfDeathKey: string;
+}
+
 export interface CommandRejectedEvent {
   readonly type: 'COMMAND_REJECTED';
   readonly commandType: string;
@@ -121,6 +169,10 @@ export type GameEvent =
   | CombatStateChangedEvent
   | DiceCheckRolledEvent
   | DicePoolRolledEvent
+  | ActorCreatedEvent
+  | ActorVitalityChangedEvent
+  | ActorConditionChangedEvent
+  | ActorDiedPermanentlyEvent
   | CommandRejectedEvent;
 
 export interface GameCommand<
@@ -219,6 +271,13 @@ export function createInitialGameState(input: CreateInitialGameStateInput): Game
     }
   }
 
+  const actors: Record<string, ActorState> = {};
+  let protagonistId: string | null = null;
+  if (input.initialProtagonist !== undefined) {
+    actors[input.initialProtagonist.id] = input.initialProtagonist;
+    protagonistId = input.initialProtagonist.id;
+  }
+
   return deepFreeze({
     schemaVersion: 1,
     masterSeed,
@@ -227,8 +286,13 @@ export function createInitialGameState(input: CreateInitialGameStateInput): Game
     combatRound: null,
     rngStreams,
     resources,
+    protagonistId,
+    partyCompanionIds: [],
+    actors,
   });
 }
+
+export type TimeAdvanceHook = (ctx: TurnExecutionContext, deltaSeconds: number) => void;
 
 /**
  * Ephemeral transactional execution context created per command dispatch (Plan C).
@@ -239,21 +303,35 @@ export class TurnExecutionContext {
   private readonly baseRngStreams: Readonly<Record<string, RngState>>;
   private readonly touchedCursors = new Map<string, RngCursor>();
   private readonly draftResources = new Map<string, ResourcePool>();
+  private readonly draftActors = new Map<string, ActorState>();
+  private draftProtagonistId: string | null;
+  private draftCompanionIds: string[];
   private readonly emittedEvents: GameEvent[] = [];
   private draftClock: WorldClockState;
   private draftCombatRound: number | null;
   private readonly nextTurnNumber: number;
+  private readonly timeHooks: readonly TimeAdvanceHook[];
 
-  public constructor(baseState: GameState) {
+  public constructor(baseState: GameState, timeHooks: readonly TimeAdvanceHook[] = []) {
     this.masterSeed = baseState.masterSeed;
     this.baseRngStreams = baseState.rngStreams;
     this.draftClock = { ...baseState.clock };
     this.draftCombatRound = baseState.combatRound;
     this.nextTurnNumber = baseState.turnNumber + 1;
+    this.draftProtagonistId = baseState.protagonistId;
+    this.draftCompanionIds = [...baseState.partyCompanionIds];
+    this.timeHooks = timeHooks;
 
     for (const [id, pool] of Object.entries(baseState.resources)) {
       this.draftResources.set(id, { ...pool });
     }
+    for (const [id, actor] of Object.entries(baseState.actors)) {
+      this.draftActors.set(id, actor);
+    }
+  }
+
+  public getMasterSeed(): string {
+    return this.masterSeed;
   }
 
   public getRng(streamName: string): RngCursor {
@@ -286,6 +364,63 @@ export class TurnExecutionContext {
     return this.draftCombatRound;
   }
 
+  public getProtagonistId(): string | null {
+    return this.draftProtagonistId;
+  }
+
+  public getCompanionIds(): readonly string[] {
+    return [...this.draftCompanionIds];
+  }
+
+  public listActors(): readonly ActorState[] {
+    return [...this.draftActors.values()];
+  }
+
+  public hasActor(actorId: string): boolean {
+    return this.draftActors.has(actorId);
+  }
+
+  public getActor(actorId: string): ActorState {
+    const actor = this.draftActors.get(actorId);
+    if (actor === undefined) {
+      throw new CommandRejectedError('ACTOR_NOT_FOUND', `error.actor.missing:${actorId}`);
+    }
+    return actor;
+  }
+
+  public registerActor(actor: ActorState, options?: { readonly asProtagonist?: boolean }): void {
+    if (this.draftActors.has(actor.id)) {
+      throw new CommandRejectedError('ACTOR_ALREADY_EXISTS', `error.actor.duplicate:${actor.id}`);
+    }
+    const asProtagonist = options?.asProtagonist ?? false;
+    if (asProtagonist) {
+      if (this.draftProtagonistId !== null) {
+        throw new CommandRejectedError(
+          'PROTAGONIST_ALREADY_CREATED',
+          'error.actor.protagonist_already_exists',
+        );
+      }
+      this.draftProtagonistId = actor.id;
+    } else if (actor.kind !== 'NPC' && !this.draftCompanionIds.includes(actor.id)) {
+      this.draftCompanionIds.push(actor.id);
+    }
+
+    this.draftActors.set(actor.id, actor);
+    this.emittedEvents.push({
+      type: 'ACTOR_CREATED',
+      actorId: actor.id,
+      name: actor.name,
+      isProtagonist: asProtagonist,
+    });
+  }
+
+  public setActor(actor: ActorState): void {
+    if (!this.draftActors.has(actor.id)) {
+      throw new CommandRejectedError('ACTOR_NOT_FOUND', `error.actor.missing:${actor.id}`);
+    }
+    this.draftActors.set(actor.id, actor);
+  }
+
   public advanceTime(deltaSeconds: number, reasonKey: string): ClockAdvanceResult {
     if (!Number.isSafeInteger(deltaSeconds) || deltaSeconds < 0) {
       throw new CommandRejectedError('INVALID_DURATION', 'error.time.negative_or_invalid');
@@ -308,6 +443,10 @@ export class TurnExecutionContext {
         crossedSeasons: result.crossedSeasons,
         phaseChanged: result.phaseChanged,
       });
+
+      for (const hook of this.timeHooks) {
+        hook(this, deltaSeconds);
+      }
     }
 
     return result;
@@ -436,6 +575,11 @@ export class TurnExecutionContext {
       nextResources[id] = pool;
     }
 
+    const nextActors: Record<string, ActorState> = {};
+    for (const [id, actor] of this.draftActors.entries()) {
+      nextActors[id] = actor;
+    }
+
     const committedState: GameState = deepFreeze({
       schemaVersion: 1,
       masterSeed: this.masterSeed,
@@ -444,6 +588,9 @@ export class TurnExecutionContext {
       combatRound: this.draftCombatRound,
       rngStreams: nextRngStreams,
       resources: nextResources,
+      protagonistId: this.draftProtagonistId,
+      partyCompanionIds: [...this.draftCompanionIds],
+      actors: nextActors,
     });
 
     const committedEvents = deepFreeze([...this.emittedEvents]);
@@ -463,6 +610,7 @@ export type CommandHandler<TCommand extends GameCommand = GameCommand> = (
 
 export class CommandRegistry {
   private readonly handlers = new Map<string, CommandHandler>();
+  private readonly timeHooks: TimeAdvanceHook[] = [];
 
   public register<TCommand extends GameCommand>(
     commandType: TCommand['type'],
@@ -470,6 +618,15 @@ export class CommandRegistry {
   ): this {
     this.handlers.set(commandType, handler as CommandHandler);
     return this;
+  }
+
+  public registerTimeHook(hook: TimeAdvanceHook): this {
+    this.timeHooks.push(hook);
+    return this;
+  }
+
+  public getTimeHooks(): readonly TimeAdvanceHook[] {
+    return this.timeHooks;
   }
 
   public has(commandType: string): boolean {
@@ -546,7 +703,7 @@ export function dispatchCommand(
     };
   }
 
-  const ctx = new TurnExecutionContext(state);
+  const ctx = new TurnExecutionContext(state, registry.getTimeHooks());
   try {
     handler(ctx, command);
     return ctx.commit();

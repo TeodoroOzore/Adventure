@@ -1,0 +1,191 @@
+import type { AbilityId, ClassId, SkillId } from '../../core/index.js';
+
+export type UnarmoredDefenseFormula = 'STANDARD_DEX' | 'BARBARIAN_DEX_CON' | 'MONK_DEX_WIS';
+
+export interface ClassDefinition {
+  readonly id: ClassId;
+  readonly hitDie: 6 | 8 | 10 | 12;
+  readonly primaryAbilities: readonly [AbilityId, AbilityId];
+  readonly savingThrowProficiencies: readonly [AbilityId, AbilityId];
+  readonly defaultSkillProficiencies: readonly SkillId[];
+  readonly unarmoredDefense: UnarmoredDefenseFormula;
+  readonly maxActiveSummonsBase: number;
+  readonly supportsRitualCasting: boolean;
+  readonly supportsSpiritTrance: boolean;
+  readonly featureKeys: readonly string[];
+}
+
+export const CLASS_CATALOG: Readonly<Record<ClassId, ClassDefinition>> = {
+  WARRIOR: {
+    id: 'WARRIOR',
+    hitDie: 10,
+    primaryAbilities: ['STR', 'CON'],
+    savingThrowProficiencies: ['STR', 'CON'],
+    defaultSkillProficiencies: ['ATHLETICS', 'INTIMIDATION'],
+    unarmoredDefense: 'STANDARD_DEX',
+    maxActiveSummonsBase: 0,
+    supportsRitualCasting: false,
+    supportsSpiritTrance: false,
+    featureKeys: ['feature.class.warrior.martial_mastery', 'feature.class.warrior.second_wind'],
+  },
+  MONK: {
+    id: 'MONK',
+    hitDie: 8,
+    primaryAbilities: ['DEX', 'WIS'],
+    savingThrowProficiencies: ['STR', 'DEX'],
+    defaultSkillProficiencies: ['ACROBATICS', 'INSIGHT'],
+    unarmoredDefense: 'MONK_DEX_WIS',
+    maxActiveSummonsBase: 0,
+    supportsRitualCasting: false,
+    supportsSpiritTrance: true,
+    featureKeys: ['feature.class.monk.unarmored_discipline', 'feature.class.monk.inner_stillness'],
+  },
+  PALADIN: {
+    id: 'PALADIN',
+    hitDie: 10,
+    primaryAbilities: ['STR', 'CHA'],
+    savingThrowProficiencies: ['WIS', 'CHA'],
+    defaultSkillProficiencies: ['PERSUASION', 'RELIGION'],
+    unarmoredDefense: 'STANDARD_DEX',
+    maxActiveSummonsBase: 0,
+    supportsRitualCasting: false,
+    supportsSpiritTrance: false,
+    featureKeys: ['feature.class.paladin.sworn_oath', 'feature.class.paladin.iron_resolve'],
+  },
+  PRIEST: {
+    id: 'PRIEST',
+    hitDie: 8,
+    primaryAbilities: ['WIS', 'CHA'],
+    savingThrowProficiencies: ['WIS', 'CHA'],
+    defaultSkillProficiencies: ['MEDICINE', 'RELIGION'],
+    unarmoredDefense: 'STANDARD_DEX',
+    maxActiveSummonsBase: 0,
+    supportsRitualCasting: true,
+    supportsSpiritTrance: false,
+    featureKeys: ['feature.class.priest.sacred_liturgy', 'feature.class.priest.affliction_ward'],
+  },
+  RANGER: {
+    id: 'RANGER',
+    hitDie: 10,
+    primaryAbilities: ['DEX', 'WIS'],
+    savingThrowProficiencies: ['STR', 'DEX'],
+    defaultSkillProficiencies: ['SURVIVAL', 'PERCEPTION', 'NATURE'],
+    unarmoredDefense: 'STANDARD_DEX',
+    maxActiveSummonsBase: 0,
+    supportsRitualCasting: false,
+    supportsSpiritTrance: false,
+    featureKeys: ['feature.class.ranger.frontier_tracker', 'feature.class.ranger.quarry_analysis'],
+  },
+  ROGUE: {
+    id: 'ROGUE',
+    hitDie: 8,
+    primaryAbilities: ['DEX', 'INT'],
+    savingThrowProficiencies: ['DEX', 'INT'],
+    defaultSkillProficiencies: ['STEALTH', 'INVESTIGATION', 'SLEIGHT_OF_HAND', 'DECEPTION'],
+    unarmoredDefense: 'STANDARD_DEX',
+    maxActiveSummonsBase: 0,
+    supportsRitualCasting: false,
+    supportsSpiritTrance: false,
+    featureKeys: ['feature.class.rogue.vital_strike', 'feature.class.rogue.infiltration_craft'],
+  },
+  MAGE: {
+    id: 'MAGE',
+    hitDie: 6,
+    primaryAbilities: ['INT', 'WIS'],
+    savingThrowProficiencies: ['INT', 'WIS'],
+    defaultSkillProficiencies: ['ARCANA', 'HISTORY', 'INVESTIGATION'],
+    unarmoredDefense: 'STANDARD_DEX',
+    maxActiveSummonsBase: 0,
+    supportsRitualCasting: true,
+    supportsSpiritTrance: false,
+    featureKeys: ['feature.class.mage.arcane_grimoire', 'feature.class.mage.ritual_scholar'],
+  },
+  SORCERER: {
+    id: 'SORCERER',
+    hitDie: 6,
+    primaryAbilities: ['CHA', 'CON'],
+    savingThrowProficiencies: ['CON', 'CHA'],
+    defaultSkillProficiencies: ['ARCANA', 'PERSUASION'],
+    unarmoredDefense: 'STANDARD_DEX',
+    maxActiveSummonsBase: 0,
+    supportsRitualCasting: false,
+    supportsSpiritTrance: false,
+    featureKeys: ['feature.class.sorcerer.bloodline_surge', 'feature.class.sorcerer.innate_weave'],
+  },
+  BARD: {
+    id: 'BARD',
+    hitDie: 8,
+    primaryAbilities: ['CHA', 'DEX'],
+    savingThrowProficiencies: ['DEX', 'CHA'],
+    defaultSkillProficiencies: ['PERSUASION', 'DECEPTION', 'PERFORMANCE', 'INSIGHT'],
+    unarmoredDefense: 'STANDARD_DEX',
+    maxActiveSummonsBase: 0,
+    supportsRitualCasting: true,
+    supportsSpiritTrance: false,
+    featureKeys: ['feature.class.bard.silver_tongue', 'feature.class.bard.chronicle_lore'],
+  },
+  WARLOCK: {
+    id: 'WARLOCK',
+    hitDie: 8,
+    primaryAbilities: ['CHA', 'WIS'],
+    savingThrowProficiencies: ['WIS', 'CHA'],
+    defaultSkillProficiencies: ['ARCANA', 'INTIMIDATION', 'DECEPTION'],
+    unarmoredDefense: 'STANDARD_DEX',
+    maxActiveSummonsBase: 0,
+    supportsRitualCasting: true,
+    supportsSpiritTrance: false,
+    featureKeys: ['feature.class.warlock.eldritch_pact', 'feature.class.warlock.forbidden_secrets'],
+  },
+  BARBARIAN: {
+    id: 'BARBARIAN',
+    hitDie: 12,
+    primaryAbilities: ['STR', 'CON'],
+    savingThrowProficiencies: ['STR', 'CON'],
+    defaultSkillProficiencies: ['ATHLETICS', 'SURVIVAL', 'INTIMIDATION'],
+    unarmoredDefense: 'BARBARIAN_DEX_CON',
+    maxActiveSummonsBase: 0,
+    supportsRitualCasting: false,
+    supportsSpiritTrance: false,
+    featureKeys: ['feature.class.barbarian.primal_fury', 'feature.class.barbarian.iron_hide'],
+  },
+  DRUID: {
+    id: 'DRUID',
+    hitDie: 8,
+    primaryAbilities: ['WIS', 'CON'],
+    savingThrowProficiencies: ['INT', 'WIS'],
+    defaultSkillProficiencies: ['NATURE', 'MEDICINE', 'SURVIVAL'],
+    unarmoredDefense: 'STANDARD_DEX',
+    maxActiveSummonsBase: 0,
+    supportsRitualCasting: true,
+    supportsSpiritTrance: false,
+    featureKeys: ['feature.class.druid.wild_communion', 'feature.class.druid.blight_herbalism'],
+  },
+  SUMMONER: {
+    id: 'SUMMONER',
+    hitDie: 6,
+    primaryAbilities: ['INT', 'CHA'],
+    savingThrowProficiencies: ['CON', 'INT'],
+    defaultSkillProficiencies: ['ARCANA', 'INSIGHT', 'HISTORY'],
+    unarmoredDefense: 'STANDARD_DEX',
+    maxActiveSummonsBase: 1,
+    supportsRitualCasting: true,
+    supportsSpiritTrance: false,
+    featureKeys: ['feature.class.summoner.entity_bond', 'feature.class.summoner.planar_calling'],
+  },
+  SHAMAN: {
+    id: 'SHAMAN',
+    hitDie: 8,
+    primaryAbilities: ['WIS', 'CHA'],
+    savingThrowProficiencies: ['WIS', 'CON'],
+    defaultSkillProficiencies: ['NATURE', 'INSIGHT', 'RELIGION'],
+    unarmoredDefense: 'STANDARD_DEX',
+    maxActiveSummonsBase: 0,
+    supportsRitualCasting: true,
+    supportsSpiritTrance: true,
+    featureKeys: ['feature.class.shaman.ancestral_medium', 'feature.class.shaman.omen_trance'],
+  },
+} as const;
+
+export function getClassDefinition(classId: ClassId): ClassDefinition {
+  return CLASS_CATALOG[classId];
+}

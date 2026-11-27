@@ -1,0 +1,90 @@
+{
+  "abilities": {
+    "STR": "Fuerza",
+    "DEX": "Destreza",
+    "CON": "Constitución",
+    "INT": "Inteligencia",
+    "WIS": "Sabiduría",
+    "CHA": "Carisma"
+  },
+  "skills": {
+    "ATHLETICS": "Atletismo",
+    "ACROBATICS": "Acrobacias",
+    "SLEIGHT_OF_HAND": "Juego de Manos",
+    "STEALTH": "Sigilo",
+    "ARCANA": "Conocimiento Arcano",
+    "HISTORY": "Historia",
+    "INVESTIGATION": "Investigación",
+    "NATURE": "Naturaleza",
+    "RELIGION": "Religión",
+    "ANIMAL_HANDLING": "Trato con Bestias",
+    "INSIGHT": "Perspicacia",
+    "MEDICINE": "Medicina",
+    "PERCEPTION": "Percepción",
+    "SURVIVAL": "Supervivencia",
+    "DECEPTION": "Engaño",
+    "INTIMIDATION": "Intimidación",
+    "PERFORMANCE": "Interpretación",
+    "PERSUASION": "Persuasión"
+  },
+  "raceCategories": {
+    "HUME": "Hume",
+    "ELF": "Elfos",
+    "ORCUS": "Orcus",
+    "FERAL": "Feral"
+  },
+  "races": {
+    "HUMAN": "Humano",
+    "DWARF": "Enano",
+    "GOLIATH": "Goliat",
+    "GNOME": "Gnomo",
+    "HIGH_ELF": "Alto Elfo",
+    "DARK_ELF": "Elfo Oscuro",
+    "SYLVAN_ELF": "Elfo Silvano",
+    "OCEANIC_ELF": "Elfo Oceánico",
+    "ORC": "Orco",
+    "TROLL": "Troll",
+    "GOBLIN": "Goblin",
+    "SAURIAN": "Saurio",
+    "RATOSH": "Ratosh",
+    "GALIK": "Galik"
+  },
+  "classes": {
+    "WARRIOR": "Guerrero",
+    "MONK": "Monje",
+    "PALADIN": "Paladín",
+    "PRIEST": "Sacerdote",
+    "RANGER": "Explorador",
+    "ROGUE": "Pícaro",
+    "MAGE": "Mago",
+    "SORCERER": "Hechicero",
+    "BARD": "Bardo",
+    "WARLOCK": "Brujo",
+    "BARBARIAN": "Bárbaro",
+    "DRUID": "Druida",
+    "SUMMONER": "Convocador",
+    "SHAMAN": "Chamán"
+  },
+  "lifeStates": {
+    "ALIVE": "Vivo",
+    "AGONY": "En Agonía",
+    "STABILIZED": "Estabilizado",
+    "DEAD": "Caído"
+  },
+  "conditions": {
+    "AGONY": "Agonía",
+    "WOUNDED": "Malherido",
+    "EXHAUSTED": "Agotado",
+    "ENCUMBERED": "Sobrecargado",
+    "POISONED": "Envenenado",
+    "BLEEDING": "Sangrado",
+    "SHAKEN": "Conmocionado",
+    "PARANOID": "Paranoico",
+    "STRESSED": "Estresado",
+    "ASH_FEVER": "Fiebre de la Ceniza",
+    "MIASMA_ROT": "Podredumbre del Miasma"
+  },
+  "cemetery": {
+    "epitaphTemplate": "{name} ({race} - {class}, Nivel {level}) cayó en el turno {turn} bajo la semilla \"{seed}\"."
+  }
+}
