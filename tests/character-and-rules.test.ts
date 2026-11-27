@@ -2,15 +2,18 @@ import { describe, expect, it } from 'vitest';
 import { CLASS_IDS, RACE_CATEGORIES, RACE_IDS } from '../src/core/index.js';
 import { getClassLabel, getRaceCategoryLabel, getRaceLabel } from '../src/i18n/index.js';
 import {
+  canEquipInSlot,
   computeActorSheet,
+  computeUnarmoredBaseAc,
   createActor,
+  getClassDefinition,
   instantiateItemTemplate,
   listRacesByCategory,
   validatePointBuy,
   validateStandardArray,
 } from '../src/rules/index.js';
 
-describe('Character Creation, Attributes, 14 Races, 14 Classes, and Integer Load', () => {
+describe('Character Creation, Attributes, 14 Races, 14 Classes, CLOTHING Armor, and Load', () => {
   it('validates Standard Array and 27-point Point Buy strictly', () => {
     expect(
       validateStandardArray({ STR: 15, DEX: 14, CON: 13, INT: 12, WIS: 10, CHA: 8 }).valid,
@@ -85,7 +88,6 @@ describe('Character Creation, Attributes, 14 Races, 14 Classes, and Integer Load
   it('differentiates racial & class mechanics (Goliath load, Saurian scales, Monk/Barbarian AC, Summoner, Ratosh)', () => {
     const stats = { STR: 15, DEX: 14, CON: 13, INT: 12, WIS: 10, CHA: 8 } as const;
 
-    // Goliath Barbarian: STR 15+2=17, carryBonus +6 => maxCarryLoad 23; CON 13+1=14 (+2), DEX 14 (+2) => Unarmored AC 14
     const goliathBarb = createActor({
       id: 'goliath_1',
       name: 'Kaelen',
@@ -99,7 +101,6 @@ describe('Character Creation, Attributes, 14 Races, 14 Classes, and Integer Load
     expect(goliathSheet.armorClass).toBe(14);
     expect(goliathSheet.maxHp).toBe(12 + 2 + 1);
 
-    // Saurian Summoner: natural scales 13 + DEX(+2) = AC 15 unarmored, maxActiveSummons = 1
     const saurianSummoner = createActor({
       id: 'saurian_1',
       name: 'Vaelen',
@@ -112,7 +113,6 @@ describe('Character Creation, Attributes, 14 Races, 14 Classes, and Integer Load
     expect(saurianSheet.armorClass).toBe(15);
     expect(saurianSheet.maxActiveSummons).toBe(1);
 
-    // Ratosh Shaman: diseaseSaveBonus +3, spirit trance support
     const ratoshShaman = createActor({
       id: 'ratosh_1',
       name: 'Soren',
@@ -126,8 +126,79 @@ describe('Character Creation, Attributes, 14 Races, 14 Classes, and Integer Load
     expect(ratoshSheet.supportsTranceRest).toBe(true);
   });
 
+  it('uses unarmored mechanics for CLOTHING, marks CLOTHING preferred for magic classes, and penalizes non-proficient armor', () => {
+    // Pure arcane casters and monks have CLOTHING as preferred armor class
+    for (const casterClass of ['MAGE', 'SORCERER', 'SUMMONER', 'MONK'] as const) {
+      const def = getClassDefinition(casterClass);
+      expect(def.preferredArmorClass).toBe('CLOTHING');
+      expect(def.armorProficiencies).toEqual(['CLOTHING']);
+    }
+
+    // Monk wearing WARDED_ROBES (+1 CLOTHING) preserves MONK_DEX_WIS (10 + DEX 2 + WIS 2 + 1 = 15)
+    const monkStats = { STR: 10, DEX: 15, CON: 13, INT: 8, WIS: 14, CHA: 12 } as const;
+    const plainRobes = instantiateItemTemplate('CLOTH_ROBES', 'robes_0');
+    const wardedRobes = instantiateItemTemplate('WARDED_ROBES', 'robes_1');
+    const heavyArmor = instantiateItemTemplate('CHAINMAIL', 'plate_1');
+    const signetRing = instantiateItemTemplate('SIGNET_RING', 'ring_a');
+
+    expect(canEquipInSlot(signetRing, 'ring1')).toBe(true);
+    expect(canEquipInSlot(signetRing, 'ring2')).toBe(true);
+
+    const monk = createActor({
+      id: 'monk_1',
+      name: 'Rowan',
+      raceId: 'SYLVAN_ELF', // DEX +2 -> 17 (+3), WIS +1 -> 15 (+2) => Unarmored base = 15
+      classId: 'MONK',
+      baseAttributes: monkStats,
+      attributeMethod: 'STANDARD_ARRAY',
+      initialInventory: [plainRobes, wardedRobes],
+    });
+
+    const unarmoredBase = computeUnarmoredBaseAc(
+      computeActorSheet(monk).effectiveAttributes,
+      'MONK_DEX_WIS',
+      null,
+    );
+    expect(unarmoredBase).toBe(15);
+
+    const monkInPlainRobes = computeActorSheet({
+      ...monk,
+      equipment: { ...monk.equipment, armor: 'robes_0' },
+    });
+    expect(monkInPlainRobes.armorClass).toBe(15);
+    expect(monkInPlainRobes.isWearingNonProficientArmor).toBe(false);
+
+    const monkInWardedRobes = computeActorSheet({
+      ...monk,
+      equipment: { ...monk.equipment, armor: 'robes_1' },
+    });
+    expect(monkInWardedRobes.armorClass).toBe(16);
+    expect(monkInWardedRobes.isWearingNonProficientArmor).toBe(false);
+
+    // High Elf Mage equipping CHAINMAIL triggers NON_PROFICIENT_ARMOR penalties and blocks spellcasting
+    const mage = createActor({
+      id: 'mage_1',
+      name: 'Helena',
+      raceId: 'HIGH_ELF',
+      classId: 'MAGE',
+      baseAttributes: { STR: 12, DEX: 14, CON: 13, INT: 15, WIS: 10, CHA: 8 },
+      attributeMethod: 'STANDARD_ARRAY',
+      initialInventory: [heavyArmor],
+    });
+
+    const armoredMageSheet = computeActorSheet({
+      ...mage,
+      equipment: { ...mage.equipment, armor: 'plate_1' },
+    });
+    expect(armoredMageSheet.isWearingNonProficientArmor).toBe(true);
+    expect(armoredMageSheet.disadvantageOnChecks).toBe(true);
+    expect(armoredMageSheet.disadvantageOnAttacks).toBe(true);
+    expect(armoredMageSheet.disadvantageOnSaves).toBe(true);
+    expect(armoredMageSheet.blockedActionTags).toContain('CAST_SPELL');
+    expect(armoredMageSheet.blockedActionTags).toContain('RITUAL_CASTING');
+  });
+
   it('computes integer Load batches and triggers ENCUMBERED automatically when overloaded', () => {
-    // Gnome Mage with base STR 8 (carryBonus -1 => maxCarryLoad = 7)
     const gnomeMage = createActor({
       id: 'gnome_1',
       name: 'Miriam',
@@ -136,8 +207,8 @@ describe('Character Creation, Attributes, 14 Races, 14 Classes, and Integer Load
       baseAttributes: { STR: 8, DEX: 14, CON: 13, INT: 15, WIS: 12, CHA: 10 },
       attributeMethod: 'STANDARD_ARRAY',
       initialInventory: [
-        instantiateItemTemplate('RATIONS', 'rat_1', 6), // ceil(6/5)*1 = 2 Load
-        instantiateItemTemplate('CHAINMAIL', 'heavy_1', 1), // 5 Load => total 7 Load (at limit, not overloaded)
+        instantiateItemTemplate('RATIONS', 'rat_1', 6),
+        instantiateItemTemplate('CHAINMAIL', 'heavy_1', 1),
       ],
     });
 
@@ -146,7 +217,6 @@ describe('Character Creation, Attributes, 14 Races, 14 Classes, and Integer Load
     expect(atLimitSheet.maxCarryLoad).toBe(7);
     expect(atLimitSheet.isOverloaded).toBe(false);
 
-    // Add 1 Longeword (+2 Load => 9 > 7) -> automatically ENCUMBERED
     const overloadedActor = {
       ...gnomeMage,
       inventory: [...gnomeMage.inventory, instantiateItemTemplate('LONGSWORD', 'sw_1', 1)],

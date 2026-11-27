@@ -1,5 +1,6 @@
 import type {
   AbilityScores,
+  ArmorWeightClass,
   EquipmentSlot,
   EquippedItems,
   InventoryItem,
@@ -14,6 +15,14 @@ export function createEmptyEquipment(): EquippedItems {
     mainHand: null,
     offHand: null,
     armor: null,
+    cloak: null,
+    feet: null,
+    head: null,
+    hands: null,
+    neck: null,
+    ring1: null,
+    ring2: null,
+    amulet: null,
     accessory: null,
   };
 }
@@ -46,6 +55,63 @@ export function calculateMaxCarryLoad(
   return Math.max(MIN_CARRY_LOAD, effectiveStrength + racialCarryBonus + conditionCarryModifier);
 }
 
+/**
+ * Computes unarmored base AC shared by bare characters and characters wearing CLOTHING:
+ * - Standard: 10 + DEX
+ * - Barbarian: 10 + DEX + CON (compatible with shields)
+ * - Monk: 10 + DEX + WIS (only when not carrying a shield; falls back to 10 + DEX with shield)
+ * - Natural armor (e.g. Saurian scales 13 + DEX): takes the highest between class and racial unarmored AC.
+ */
+export function computeUnarmoredBaseAc(
+  effectiveAttributes: AbilityScores,
+  unarmoredFormula: UnarmoredDefenseFormula,
+  naturalBaseAc: number | null,
+  hasEquippedShield = false,
+): number {
+  const dexMod = calculateAbilityModifier(effectiveAttributes.DEX);
+  const conMod = calculateAbilityModifier(effectiveAttributes.CON);
+  const wisMod = calculateAbilityModifier(effectiveAttributes.WIS);
+
+  let classUnarmored = 10 + dexMod;
+  if (unarmoredFormula === 'BARBARIAN_DEX_CON') {
+    classUnarmored = 10 + dexMod + conMod;
+  } else if (unarmoredFormula === 'MONK_DEX_WIS' && !hasEquippedShield) {
+    classUnarmored = 10 + dexMod + wisMod;
+  }
+
+  const racialUnarmored = naturalBaseAc !== null ? naturalBaseAc + dexMod : 10 + dexMod;
+  return Math.max(classUnarmored, racialUnarmored);
+}
+
+export function isWearingNonProficientEquipment(
+  inventory: readonly InventoryItem[],
+  equipment: EquippedItems,
+  armorProficiencies: readonly ArmorWeightClass[],
+  shieldProficiency: boolean,
+): boolean {
+  const byId = new Map<string, InventoryItem>();
+  for (const item of inventory) {
+    byId.set(item.instanceId, item);
+  }
+
+  const equippedArmor = equipment.armor !== null ? byId.get(equipment.armor) : undefined;
+  if (
+    equippedArmor !== undefined &&
+    equippedArmor.category === 'ARMOR' &&
+    equippedArmor.armorWeightClass !== null &&
+    !armorProficiencies.includes(equippedArmor.armorWeightClass)
+  ) {
+    return true;
+  }
+
+  const offHandItem = equipment.offHand !== null ? byId.get(equipment.offHand) : undefined;
+  if (offHandItem !== undefined && offHandItem.category === 'SHIELD' && !shieldProficiency) {
+    return true;
+  }
+
+  return false;
+}
+
 export interface ComputeArmorClassInput {
   readonly effectiveAttributes: AbilityScores;
   readonly inventory: readonly InventoryItem[];
@@ -57,8 +123,6 @@ export interface ComputeArmorClassInput {
 
 export function computeArmorClass(input: ComputeArmorClassInput): number {
   const dexMod = calculateAbilityModifier(input.effectiveAttributes.DEX);
-  const conMod = calculateAbilityModifier(input.effectiveAttributes.CON);
-  const wisMod = calculateAbilityModifier(input.effectiveAttributes.WIS);
 
   const byId = new Map<string, InventoryItem>();
   for (const item of input.inventory) {
@@ -69,6 +133,7 @@ export function computeArmorClass(input: ComputeArmorClassInput): number {
     input.equipment.armor !== null ? byId.get(input.equipment.armor) : undefined;
   const offHandItem =
     input.equipment.offHand !== null ? byId.get(input.equipment.offHand) : undefined;
+  const hasEquippedShield = offHandItem !== undefined && offHandItem.category === 'SHIELD';
 
   let baseAc: number;
   if (
@@ -77,6 +142,15 @@ export function computeArmorClass(input: ComputeArmorClassInput): number {
     equippedArmor.armorClassBase !== null
   ) {
     switch (equippedArmor.armorWeightClass) {
+      case 'CLOTHING':
+        baseAc =
+          computeUnarmoredBaseAc(
+            input.effectiveAttributes,
+            input.unarmoredFormula,
+            input.naturalBaseAc,
+            hasEquippedShield,
+          ) + equippedArmor.armorClassBase;
+        break;
       case 'LIGHT':
         baseAc = equippedArmor.armorClassBase + dexMod;
         break;
@@ -91,20 +165,15 @@ export function computeArmorClass(input: ComputeArmorClassInput): number {
         break;
     }
   } else {
-    let classUnarmored = 10 + dexMod;
-    if (input.unarmoredFormula === 'BARBARIAN_DEX_CON') {
-      classUnarmored = 10 + dexMod + conMod;
-    } else if (input.unarmoredFormula === 'MONK_DEX_WIS') {
-      classUnarmored = 10 + dexMod + wisMod;
-    }
-
-    const racialUnarmored =
-      input.naturalBaseAc !== null ? input.naturalBaseAc + dexMod : 10 + dexMod;
-    baseAc = Math.max(classUnarmored, racialUnarmored);
+    baseAc = computeUnarmoredBaseAc(
+      input.effectiveAttributes,
+      input.unarmoredFormula,
+      input.naturalBaseAc,
+      hasEquippedShield,
+    );
   }
 
-  const shieldBonus =
-    offHandItem !== undefined && offHandItem.category === 'SHIELD' ? offHandItem.shieldAcBonus : 0;
+  const shieldBonus = hasEquippedShield ? offHandItem.shieldAcBonus : 0;
 
   return Math.max(1, baseAc + shieldBonus + input.conditionAcModifier);
 }
@@ -119,11 +188,14 @@ export function canEquipInSlot(item: InventoryItem, slot: EquipmentSlot): boolea
   if (item.category === 'WEAPON' && (slot === 'mainHand' || slot === 'offHand')) {
     return true;
   }
+  if (item.category === 'RING' && (slot === 'ring1' || slot === 'ring2')) {
+    return true;
+  }
   return false;
 }
 
 /**
- * Foundational item templates for starting gear, supplies, and tests.
+ * Foundational item templates for starting gear, robes/clothing, supplies, and tests.
  */
 export const BASE_ITEM_TEMPLATES: Readonly<Record<string, Omit<InventoryItem, 'instanceId'>>> = {
   LONGSWORD: {
@@ -155,6 +227,36 @@ export const BASE_ITEM_TEMPLATES: Readonly<Record<string, Omit<InventoryItem, 'i
     weaponDamageSides: 4,
     weaponDamageCount: 1,
     isFinesseWeapon: true,
+  },
+  CLOTH_ROBES: {
+    templateId: 'CLOTH_ROBES',
+    nameKey: 'item.armor.cloth_robes',
+    category: 'ARMOR',
+    quantity: 1,
+    unitsPerLoadBatch: 1,
+    loadPerBatch: 1,
+    equipSlot: 'armor',
+    armorClassBase: 0,
+    armorWeightClass: 'CLOTHING',
+    shieldAcBonus: 0,
+    weaponDamageSides: null,
+    weaponDamageCount: 0,
+    isFinesseWeapon: false,
+  },
+  WARDED_ROBES: {
+    templateId: 'WARDED_ROBES',
+    nameKey: 'item.armor.warded_robes',
+    category: 'ARMOR',
+    quantity: 1,
+    unitsPerLoadBatch: 1,
+    loadPerBatch: 1,
+    equipSlot: 'armor',
+    armorClassBase: 1,
+    armorWeightClass: 'CLOTHING',
+    shieldAcBonus: 0,
+    weaponDamageSides: null,
+    weaponDamageCount: 0,
+    isFinesseWeapon: false,
   },
   LEATHER_ARMOR: {
     templateId: 'LEATHER_ARMOR',
@@ -197,6 +299,21 @@ export const BASE_ITEM_TEMPLATES: Readonly<Record<string, Omit<InventoryItem, 'i
     armorClassBase: null,
     armorWeightClass: null,
     shieldAcBonus: 2,
+    weaponDamageSides: null,
+    weaponDamageCount: 0,
+    isFinesseWeapon: false,
+  },
+  SIGNET_RING: {
+    templateId: 'SIGNET_RING',
+    nameKey: 'item.ring.signet',
+    category: 'RING',
+    quantity: 1,
+    unitsPerLoadBatch: 10,
+    loadPerBatch: 0,
+    equipSlot: 'ring1',
+    armorClassBase: null,
+    armorWeightClass: null,
+    shieldAcBonus: 0,
     weaponDamageSides: null,
     weaponDamageCount: 0,
     isFinesseWeapon: false,

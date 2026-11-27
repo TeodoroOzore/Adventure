@@ -6,15 +6,18 @@ import {
   createRngState,
   dispatchCommand,
 } from '../src/core/index.js';
+import { getConditionLabel, getLifeStateLabel } from '../src/i18n/index.js';
 import {
   applyDamageToActor,
+  computeActorSheet,
   createActor,
+  createAppliedCondition,
   createRulesCommandRegistry,
   healActor,
   rollActorDeathSave,
 } from '../src/rules/index.js';
 
-describe('Agony State, Death Saving Throws, and Time-Driven Conditions/Diseases', () => {
+describe('Agony State, Death Saving Throws, Elemental States, and Diseases (FEVER & ROT)', () => {
   const baseAttributes = { STR: 15, DEX: 14, CON: 13, INT: 12, WIS: 10, CHA: 8 } as const;
 
   it('transitions into AGONY at 0 HP without instant death and penalizes desperate actions (disadvantage + higher DC)', () => {
@@ -39,7 +42,6 @@ describe('Agony State, Death Saving Throws, and Time-Driven Conditions/Diseases'
     expect(created.committed).toBe(true);
     state = created.state;
 
-    // Massive hit of 50 damage drops Derek from 12 HP to 0 HP -> AGONY, NOT instant death!
     const damaged = dispatchCommand(
       state,
       {
@@ -60,8 +62,6 @@ describe('Agony State, Death Saving Throws, and Time-Driven Conditions/Diseases'
     expect(derekInAgony?.vitality.lifeState).toBe('AGONY');
     expect(damaged.events.some((e) => e.type === 'ACTOR_DIED_PERMANENTLY')).toBe(false);
 
-    // While in AGONY, Derek can still attempt an action (e.g., desperate retreat check base DC 12),
-    // which suffers Disadvantage AND +2 target DC (effective DC 14).
     const desperateRetreat = dispatchCommand(
       state,
       {
@@ -86,6 +86,8 @@ describe('Agony State, Death Saving Throws, and Time-Driven Conditions/Diseases'
   });
 
   it('handles Death Save outcomes: stabilization (3 successes), critical failure (+2 fails), revival on 20, and permadeath on 3 fails', () => {
+    expect(getLifeStateLabel('DEAD', 'es')).toBe('Muerto');
+
     const baseHero = createActor({
       id: 'elizabeth',
       name: 'Elizabeth',
@@ -98,13 +100,11 @@ describe('Agony State, Death Saving Throws, and Time-Driven Conditions/Diseases'
     const downed = applyDamageToActor(baseHero, 99, { causeKey: 'trap.poison_darts' }).actor;
     expect(downed.vitality.lifeState).toBe('AGONY');
 
-    // Healing brings Elizabeth immediately out of AGONY
     const healed = healActor(downed, 5);
     expect(healed.vitality.hpCurrent).toBe(5);
     expect(healed.vitality.lifeState).toBe('ALIVE');
     expect(healed.conditions.some((c) => c.conditionId === 'AGONY')).toBe(false);
 
-    // Simulate death saves across deterministic seeds until we observe stabilization or permadeath
     const rng = new RngCursor(createRngState('salvaciones-muerte-test', 'dice'));
     let actor = downed;
     let steps = 0;
@@ -115,7 +115,6 @@ describe('Agony State, Death Saving Throws, and Time-Driven Conditions/Diseases'
     }
     expect(['ALIVE', 'STABILIZED', 'DEAD']).toContain(actor.vitality.lifeState);
 
-    // Taking two hits while already at 0 HP (1 normal = +1 fail, 1 critical = +2 fails => 3 fails = DEAD)
     const afterNormalHitAtZero = applyDamageToActor(downed, 4, {
       isCriticalHit: false,
       causeKey: 'enemy.coup_attempt',
@@ -132,9 +131,49 @@ describe('Agony State, Death Saving Throws, and Time-Driven Conditions/Diseases'
     expect(afterCritHitAtZero.actor.vitality.causeOfDeathKey).toBe('enemy.execution_strike');
   });
 
-  it('expires timed mental states and progresses diseases automatically when WorldClock advances', () => {
+  it('applies FROZEN, PARALYZED, BURNED, ELECTROCUTED, FEVER, and ROT with exact Spanish labels and modifiers', () => {
+    expect(getConditionLabel('FEVER', 'es')).toBe('Fiebre');
+    expect(getConditionLabel('ROT', 'es')).toBe('Podredumbre');
+    expect(getConditionLabel('FROZEN', 'es')).toBe('Congelado');
+    expect(getConditionLabel('PARALYZED', 'es')).toBe('Paralizado');
+    expect(getConditionLabel('BURNED', 'es')).toBe('Quemado');
+    expect(getConditionLabel('ELECTROCUTED', 'es')).toBe('Electrocutado');
+
+    const hero = createActor({
+      id: 'garrett',
+      name: 'Garrett',
+      raceId: 'HUMAN',
+      classId: 'WARRIOR',
+      baseAttributes,
+      attributeMethod: 'STANDARD_ARRAY',
+    });
+    const baseSheet = computeActorSheet(hero);
+
+    const paralyzedSheet = computeActorSheet({
+      ...hero,
+      conditions: [createAppliedCondition({ conditionId: 'PARALYZED', sourceKey: 'spell.hold' })],
+    });
+    expect(paralyzedSheet.armorClass).toBeLessThan(baseSheet.armorClass);
+    expect(paralyzedSheet.blockedActionTags).toContain('MOVE');
+    expect(paralyzedSheet.blockedActionTags).toContain('MELEE_ATTACK');
+
+    const frozenBurnedElectroSheet = computeActorSheet({
+      ...hero,
+      conditions: [
+        createAppliedCondition({ conditionId: 'FROZEN', sourceKey: 'hazard.frost' }),
+        createAppliedCondition({ conditionId: 'BURNED', sourceKey: 'hazard.fire' }),
+        createAppliedCondition({ conditionId: 'ELECTROCUTED', sourceKey: 'hazard.lightning' }),
+      ],
+    });
+    expect(frozenBurnedElectroSheet.maxHp).toBe(baseSheet.maxHp - 2);
+    expect(frozenBurnedElectroSheet.blockedActionTags).toContain('DODGE');
+    expect(frozenBurnedElectroSheet.blockedActionTags).toContain('CALM_RITUAL');
+    expect(frozenBurnedElectroSheet.blockedActionTags).toContain('REACTIONS');
+  });
+
+  it('expires timed states and progresses FEVER and ROT diseases when WorldClock advances', () => {
     const registry = createRulesCommandRegistry();
-    let state = createInitialGameState({ seed: 'fiebre-ceniza-44' });
+    let state = createInitialGameState({ seed: 'fiebre-podredumbre-44' });
 
     state = dispatchCommand(
       state,
@@ -152,15 +191,14 @@ describe('Agony State, Death Saving Throws, and Time-Driven Conditions/Diseases'
       registry,
     ).state;
 
-    // Apply SHAKEN (30m duration) and ASH_FEVER (24h progression interval)
     state = dispatchCommand(
       state,
       {
         type: 'APPLY_ACTOR_CONDITION',
         payload: {
           actorId: 'aldric',
-          conditionId: 'SHAKEN',
-          sourceKey: 'event.crypt_horror',
+          conditionId: 'ELECTROCUTED',
+          sourceKey: 'trap.arc_pylon',
         },
       },
       registry,
@@ -172,16 +210,28 @@ describe('Agony State, Death Saving Throws, and Time-Driven Conditions/Diseases'
         type: 'APPLY_ACTOR_CONDITION',
         payload: {
           actorId: 'aldric',
-          conditionId: 'ASH_FEVER',
+          conditionId: 'FEVER',
           sourceKey: 'swamp.contagion',
         },
       },
       registry,
     ).state;
 
-    expect(state.actors.aldric?.conditions).toHaveLength(2);
+    state = dispatchCommand(
+      state,
+      {
+        type: 'APPLY_ACTOR_CONDITION',
+        payload: {
+          actorId: 'aldric',
+          conditionId: 'ROT',
+          sourceKey: 'crypt.necrotic_spores',
+        },
+      },
+      registry,
+    ).state;
 
-    // Advance 24 hours: SHAKEN expires, and ASH_FEVER triggers a deterministic CON saving throw!
+    expect(state.actors.aldric?.conditions).toHaveLength(3);
+
     const dayLater = dispatchCommand(
       state,
       {
@@ -189,7 +239,7 @@ describe('Agony State, Death Saving Throws, and Time-Driven Conditions/Diseases'
         payload: {
           durationSeconds: TimeSpan.days(1),
           activity: 'TRAVEL',
-          reasonKey: 'travel.ash_marshes',
+          reasonKey: 'travel.marshes',
         },
       },
       registry,
@@ -200,13 +250,18 @@ describe('Agony State, Death Saving Throws, and Time-Driven Conditions/Diseases'
       dayLater.events.some(
         (e) =>
           e.type === 'ACTOR_CONDITION_CHANGED' &&
-          e.conditionId === 'SHAKEN' &&
+          e.conditionId === 'ELECTROCUTED' &&
           e.change === 'EXPIRED',
       ),
     ).toBe(true);
     expect(
       dayLater.events.some(
-        (e) => e.type === 'DICE_CHECK_ROLLED' && e.checkKey === 'disease.save.ASH_FEVER',
+        (e) => e.type === 'DICE_CHECK_ROLLED' && e.checkKey === 'disease.save.FEVER',
+      ),
+    ).toBe(true);
+    expect(
+      dayLater.events.some(
+        (e) => e.type === 'DICE_CHECK_ROLLED' && e.checkKey === 'disease.save.ROT',
       ),
     ).toBe(true);
   });

@@ -108,6 +108,14 @@ export interface AppliedCondition {
 export const ITEM_CATEGORIES = [
   'WEAPON',
   'ARMOR',
+  'BOOTS',
+  'HELM',
+  'GLOVES',
+  'NECKLACE',
+  'RING',
+  'AMULET',
+  'ACCESSORY',
+  'CLOAK',
   'SHIELD',
   'CONSUMABLE',
   'TOOL',
@@ -116,10 +124,23 @@ export const ITEM_CATEGORIES = [
 ] as const;
 export type ItemCategory = (typeof ITEM_CATEGORIES)[number];
 
-export const ARMOR_WEIGHT_CLASSES = ['LIGHT', 'MEDIUM', 'HEAVY'] as const;
+export const ARMOR_WEIGHT_CLASSES = ['CLOTHING', 'LIGHT', 'MEDIUM', 'HEAVY'] as const;
 export type ArmorWeightClass = (typeof ARMOR_WEIGHT_CLASSES)[number];
 
-export const EQUIPMENT_SLOTS = ['mainHand', 'offHand', 'armor', 'accessory'] as const;
+export const EQUIPMENT_SLOTS = [
+  'mainHand',
+  'offHand',
+  'armor',
+  'cloak',
+  'feet',
+  'head',
+  'accessory',
+  'hands',
+  'neck',
+  'ring1',
+  'ring2',
+  'amulet',
+] as const;
 export type EquipmentSlot = (typeof EQUIPMENT_SLOTS)[number];
 
 export interface InventoryItem {

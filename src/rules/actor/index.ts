@@ -36,6 +36,7 @@ import {
   canEquipInSlot,
   computeArmorClass,
   createEmptyEquipment,
+  isWearingNonProficientEquipment,
 } from '../inventory/index.js';
 
 export const DEATH_SAVE_TARGET_DC = 10 as const;
@@ -65,6 +66,7 @@ export interface ComputedActorSheet {
   readonly totalLoad: number;
   readonly maxCarryLoad: number;
   readonly isOverloaded: boolean;
+  readonly isWearingNonProficientArmor: boolean;
   readonly effectiveConditions: readonly AppliedCondition[];
   readonly skillModifiers: Readonly<Record<SkillId, number>>;
   readonly savingThrowModifiers: Readonly<Record<AbilityId, number>>;
@@ -194,6 +196,26 @@ export function computeActorSheet(actor: ActorState): ComputedActorSheet {
     );
   }
 
+  const isWearingNonProficientArmor = isWearingNonProficientEquipment(
+    actor.inventory,
+    actor.equipment,
+    classDef.armorProficiencies,
+    classDef.shieldProficiency,
+  );
+
+  if (
+    isWearingNonProficientArmor &&
+    !workingConditions.some((c) => c.conditionId === 'NON_PROFICIENT_ARMOR')
+  ) {
+    workingConditions.push(
+      createAppliedCondition({
+        conditionId: 'NON_PROFICIENT_ARMOR',
+        severity: 1,
+        sourceKey: 'equipment.non_proficient_armor',
+      }),
+    );
+  }
+
   // Aggregate condition modifiers
   const condAbilityMods: Record<AbilityId, number> = {
     STR: 0,
@@ -284,6 +306,7 @@ export function computeActorSheet(actor: ActorState): ComputedActorSheet {
     totalLoad,
     maxCarryLoad,
     isOverloaded,
+    isWearingNonProficientArmor,
     effectiveConditions: workingConditions,
     skillModifiers,
     savingThrowModifiers,

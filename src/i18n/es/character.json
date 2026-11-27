@@ -69,20 +69,25 @@
     "ALIVE": "Vivo",
     "AGONY": "En Agonía",
     "STABILIZED": "Estabilizado",
-    "DEAD": "Caído"
+    "DEAD": "Muerto"
   },
   "conditions": {
     "AGONY": "Agonía",
     "WOUNDED": "Malherido",
     "EXHAUSTED": "Agotado",
     "ENCUMBERED": "Sobrecargado",
+    "NON_PROFICIENT_ARMOR": "Armadura Inadecuada",
     "POISONED": "Envenenado",
     "BLEEDING": "Sangrado",
+    "FROZEN": "Congelado",
+    "PARALYZED": "Paralizado",
+    "BURNED": "Quemado",
+    "ELECTROCUTED": "Electrocutado",
     "SHAKEN": "Conmocionado",
     "PARANOID": "Paranoico",
     "STRESSED": "Estresado",
-    "ASH_FEVER": "Fiebre de la Ceniza",
-    "MIASMA_ROT": "Podredumbre del Miasma"
+    "FEVER": "Fiebre",
+    "ROT": "Podredumbre"
   },
   "cemetery": {
     "epitaphTemplate": "{name} ({race} - {class}, Nivel {level}) cayó en el turno {turn} bajo la semilla \"{seed}\"."
