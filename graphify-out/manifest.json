@@ -30,10 +30,10 @@
     "semantic_hash": "0a53c401fcdd4a08a50d0cdba0c76c8a"
   },
   "src/i18n/index.ts": {
-    "mtime": 1795799314.4438396,
-    "seen": 1795799448.8848338,
-    "ast_hash": "d9a0f5c843c221f096f222a5f89ef8da",
-    "semantic_hash": "d9a0f5c843c221f096f222a5f89ef8da"
+    "mtime": 1795804415.6209831,
+    "seen": 1795804591.9948337,
+    "ast_hash": "e82cf9e5fdde94948392c4d6c838cbf6",
+    "semantic_hash": "e82cf9e5fdde94948392c4d6c838cbf6"
   },
   "src/index.ts": {
     "mtime": 1795722877.9693842,
@@ -144,28 +144,28 @@
     "semantic_hash": "c3054a4e758d7c2b4b9469012f927518"
   },
   "src/core/contracts/actor.ts": {
-    "mtime": 1795798729.809453,
-    "seen": 1795799448.8848162,
-    "ast_hash": "ce0f1b549bc0f63c99d6d95953ecaeb2",
-    "semantic_hash": "ce0f1b549bc0f63c99d6d95953ecaeb2"
+    "mtime": 1795803776.5781555,
+    "seen": 1795804591.9948165,
+    "ast_hash": "1242477163f071c3ba8fc688fa6273dd",
+    "semantic_hash": "1242477163f071c3ba8fc688fa6273dd"
   },
   "src/i18n/es/character.json": {
-    "mtime": 1795799312.4950435,
-    "seen": 1795799448.8848305,
-    "ast_hash": "da50c1bc68ebab67f09b088a24668a5d",
-    "semantic_hash": "da50c1bc68ebab67f09b088a24668a5d"
+    "mtime": 1795804412.6083124,
+    "seen": 1795804591.99483,
+    "ast_hash": "fafb1fd00519e3d7cc9f90e95e89b798",
+    "semantic_hash": "fafb1fd00519e3d7cc9f90e95e89b798"
   },
   "src/rules/actor/index.ts": {
-    "mtime": 1795799350.077779,
-    "seen": 1795799448.8848407,
-    "ast_hash": "c74a060f6890dc801e0ce02d79ff2ce6",
-    "semantic_hash": "c74a060f6890dc801e0ce02d79ff2ce6"
+    "mtime": 1795804472.708336,
+    "seen": 1795804591.9948406,
+    "ast_hash": "239aa79715ab0cceaf880c646b851706",
+    "semantic_hash": "239aa79715ab0cceaf880c646b851706"
   },
   "src/rules/ancestries/index.ts": {
-    "mtime": 1795799350.0344532,
-    "seen": 1795799448.884842,
-    "ast_hash": "17c7c43b6357d3eddd4e466a29f2a2c1",
-    "semantic_hash": "17c7c43b6357d3eddd4e466a29f2a2c1"
+    "mtime": 1795804472.6607769,
+    "seen": 1795804591.9948423,
+    "ast_hash": "b1be365d4d9124115b09740e37094ec5",
+    "semantic_hash": "b1be365d4d9124115b09740e37094ec5"
   },
   "src/rules/attributes/index.ts": {
     "mtime": 1795783734.5351214,
@@ -174,22 +174,22 @@
     "semantic_hash": "cdabaaf35eed8ba2b5ec72ac035691c5"
   },
   "src/rules/classes/index.ts": {
-    "mtime": 1795799350.0435297,
-    "seen": 1795799448.884845,
-    "ast_hash": "1af809cd814adcf761b8a2635368b3f9",
-    "semantic_hash": "1af809cd814adcf761b8a2635368b3f9"
+    "mtime": 1795804472.6683555,
+    "seen": 1795804591.9948454,
+    "ast_hash": "c572d32e042faa3b5ee034a4ad0e1630",
+    "semantic_hash": "c572d32e042faa3b5ee034a4ad0e1630"
   },
   "src/rules/conditions/index.ts": {
-    "mtime": 1795787283.5651062,
-    "seen": 1795787296.1076975,
-    "ast_hash": "06c080a5e60d6474aa84ffb6e30d6670",
-    "semantic_hash": "06c080a5e60d6474aa84ffb6e30d6670"
+    "mtime": 1795803778.0167656,
+    "seen": 1795804591.9948483,
+    "ast_hash": "0efc0d6a8fea76a5b00c1d6458cc80e0",
+    "semantic_hash": "0efc0d6a8fea76a5b00c1d6458cc80e0"
   },
   "src/rules/inventory/index.ts": {
-    "mtime": 1795787147.6145716,
-    "seen": 1795787296.1077018,
-    "ast_hash": "99946709f52430c6f33ede9e884ace6a",
-    "semantic_hash": "99946709f52430c6f33ede9e884ace6a"
+    "mtime": 1795804472.673357,
+    "seen": 1795804591.9948545,
+    "ast_hash": "c697ac3c87def0377f93d6cd8b51f520",
+    "semantic_hash": "c697ac3c87def0377f93d6cd8b51f520"
   },
   "tests/character-and-rules.test.ts": {
     "mtime": 1795787283.5827904,
@@ -210,33 +210,39 @@
     "semantic_hash": "608104a3e07f924a6389e3f2511664a0"
   },
   "src/rules/classes/resources-and-mechanics.ts": {
-    "mtime": 1795799397.5731273,
-    "seen": 1795799448.8848467,
-    "ast_hash": "72dc757ab96ea005a0dc3fae886cc814",
-    "semantic_hash": "72dc757ab96ea005a0dc3fae886cc814"
+    "mtime": 1795804472.6847541,
+    "seen": 1795804591.994847,
+    "ast_hash": "d4fa6b00c44d9a7eaa97b55b150c7d56",
+    "semantic_hash": "d4fa6b00c44d9a7eaa97b55b150c7d56"
   },
   "src/rules/damage-and-weapons/index.ts": {
-    "mtime": 1795799350.028427,
-    "seen": 1795799448.88485,
-    "ast_hash": "afc5f702cd6faa60da01c2b669b279db",
-    "semantic_hash": "afc5f702cd6faa60da01c2b669b279db"
+    "mtime": 1795804472.6549306,
+    "seen": 1795804591.9948494,
+    "ast_hash": "6efd987f2d823b9fbed1869df1ff4826",
+    "semantic_hash": "6efd987f2d823b9fbed1869df1ff4826"
   },
   "src/rules/progression/index.ts": {
-    "mtime": 1795798732.9287848,
-    "seen": 1795799448.8848562,
-    "ast_hash": "4c0efcf6e4a166b72cc2803519c4642b",
-    "semantic_hash": "4c0efcf6e4a166b72cc2803519c4642b"
+    "mtime": 1795803783.299203,
+    "seen": 1795804591.9948559,
+    "ast_hash": "11be69fd1a4e0dcd73d89dedf0ff2a48",
+    "semantic_hash": "11be69fd1a4e0dcd73d89dedf0ff2a48"
   },
   "tests/classes-and-progression.test.ts": {
-    "mtime": 1795799350.061429,
-    "seen": 1795799448.8848608,
-    "ast_hash": "2f710eb45589ca89b83527758c54ceb4",
-    "semantic_hash": "2f710eb45589ca89b83527758c54ceb4"
+    "mtime": 1795804529.749432,
+    "seen": 1795804591.994861,
+    "ast_hash": "f36f7d7c76eb90eb405d6cead14d6708",
+    "semantic_hash": "f36f7d7c76eb90eb405d6cead14d6708"
   },
   "tests/races-distinctives.test.ts": {
-    "mtime": 1795799350.061429,
-    "seen": 1795799448.8848686,
-    "ast_hash": "aea34f46184e6e5ce3ef4c3d1315f2ac",
-    "semantic_hash": "aea34f46184e6e5ce3ef4c3d1315f2ac"
+    "mtime": 1795804418.9622629,
+    "seen": 1795804591.9948683,
+    "ast_hash": "e61c258137499f0ebffade81b4221359",
+    "semantic_hash": "e61c258137499f0ebffade81b4221359"
+  },
+  "tests/weapon-mastery-and-balance-audit.test.ts": {
+    "mtime": 1795804472.6579332,
+    "seen": 1795804591.994875,
+    "ast_hash": "e22c9fd41e31bb39bb3c110344edb0fa",
+    "semantic_hash": "e22c9fd41e31bb39bb3c110344edb0fa"
   }
 }

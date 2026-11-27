@@ -47,15 +47,18 @@ import {
 import { createAppliedCondition, getConditionDefinition } from '../conditions/index.js';
 import {
   type DamageMitigationProfile,
+  isWeaponProficientForClass,
   resolveDamageMitigation,
 } from '../damage-and-weapons/index.js';
 import { calculateAbilityModifier, evaluateD20Outcome, rollD20Check } from '../dice/index.js';
 import {
+  BASE_ITEM_TEMPLATES,
   calculateMaxCarryLoad,
   calculateTotalInventoryLoad,
   canEquipInSlot,
   computeArmorClass,
   createEmptyEquipment,
+  instantiateItemTemplate,
   isWearingNonProficientEquipment,
 } from '../inventory/index.js';
 import {
@@ -83,6 +86,7 @@ export interface CreateActorInput {
   readonly attributeMethod: AttributeGenerationMethod;
   readonly extraSkillProficiencies?: readonly SkillId[];
   readonly skillExpertise?: readonly SkillId[];
+  readonly weaponMasteries?: readonly string[];
   readonly feats?: readonly string[];
   readonly initialInventory?: readonly InventoryItem[];
 }
@@ -99,6 +103,8 @@ export interface ComputedActorSheet {
   readonly visionMode: VisionMode;
   readonly naturalWeapon: NaturalWeaponProfile | null;
   readonly mitigationProfile: DamageMitigationProfile;
+  readonly weaponMasterySlots: number;
+  readonly activeWeaponMasteries: readonly string[];
   readonly totalLoad: number;
   readonly maxCarryLoad: number;
   readonly isOverloaded: boolean;
@@ -112,6 +118,7 @@ export interface ComputedActorSheet {
   readonly charmSaveBonus: number;
   readonly fearSaveBonus: number;
   readonly bleedingSaveBonus: number;
+  readonly climateAndExhaustionSaveBonus: number;
   readonly magicMentalSaveAdvantage: boolean;
   readonly xpBonusPercent: number;
   readonly checkDcPenalty: number;
@@ -132,18 +139,28 @@ function resolveValidatedRacialChoices(
   const categoryDef = getRaceCategoryDefinition(raceDef.category);
   const classDef = getClassDefinition(classId);
 
-  if (categoryDef.freeAttributeChoicesCount > 0) {
+  const totalFreeChoices =
+    categoryDef.freeAttributeChoicesCount + raceDef.extraFreeAttributeChoicesCount;
+
+  if (totalFreeChoices > 0) {
     if (explicitChoices === undefined) {
-      return [...classDef.primaryAbilities];
+      const defaults: AbilityId[] = [...classDef.primaryAbilities];
+      for (const fallback of ['CON', 'DEX', 'WIS', 'STR', 'INT', 'CHA'] as const) {
+        if (defaults.length >= totalFreeChoices) {
+          break;
+        }
+        if (!defaults.includes(fallback)) {
+          defaults.push(fallback);
+        }
+      }
+      return defaults.slice(0, totalFreeChoices);
     }
+
     const unique = new Set(explicitChoices);
-    if (
-      explicitChoices.length !== categoryDef.freeAttributeChoicesCount ||
-      unique.size !== categoryDef.freeAttributeChoicesCount
-    ) {
+    if (explicitChoices.length !== totalFreeChoices || unique.size !== totalFreeChoices) {
       throw new CommandRejectedError(
         'INVALID_ATTRIBUTES',
-        'error.attributes.hume_requires_two_distinct_choices',
+        `error.attributes.requires_distinct_choices:${totalFreeChoices}`,
       );
     }
     return [...explicitChoices];
@@ -197,6 +214,58 @@ function computeHpMaxForLevel(
   return Math.max(1, levelOneHp + extraLevelsHp);
 }
 
+function resolveValidatedWeaponMasteries(
+  classId: ClassId,
+  maxSlots: number,
+  explicitMasteries?: readonly string[],
+): readonly string[] {
+  const classDef = getClassDefinition(classId);
+  if (maxSlots <= 0) {
+    if (explicitMasteries !== undefined && explicitMasteries.length > 0) {
+      throw new CommandRejectedError(
+        'INVALID_COMMAND_PAYLOAD',
+        'error.weapon_mastery.no_slots_available',
+      );
+    }
+    return [];
+  }
+
+  if (explicitMasteries === undefined) {
+    return classDef.defaultWeaponMasteryTemplates.slice(0, maxSlots);
+  }
+
+  const unique = new Set(explicitMasteries);
+  if (explicitMasteries.length > maxSlots || unique.size !== explicitMasteries.length) {
+    throw new CommandRejectedError(
+      'INVALID_COMMAND_PAYLOAD',
+      'error.weapon_mastery.exceeds_slots_or_duplicate',
+    );
+  }
+
+  for (const tplId of explicitMasteries) {
+    if (BASE_ITEM_TEMPLATES[tplId] === undefined) {
+      throw new CommandRejectedError(
+        'INVALID_COMMAND_PAYLOAD',
+        `error.weapon_mastery.unknown_template:${tplId}`,
+      );
+    }
+    const sampleItem = instantiateItemTemplate(tplId, `check_${tplId}`);
+    if (
+      sampleItem.category !== 'WEAPON' ||
+      sampleItem.weaponMastery === null ||
+      sampleItem.weaponMastery === undefined ||
+      !isWeaponProficientForClass(sampleItem, classDef.weaponProficiencyRule)
+    ) {
+      throw new CommandRejectedError(
+        'INVALID_COMMAND_PAYLOAD',
+        `error.weapon_mastery.not_proficient_or_eligible:${tplId}`,
+      );
+    }
+  }
+
+  return [...explicitMasteries];
+}
+
 export function createActor(input: CreateActorInput): ActorState {
   const id = input.id.trim();
   const name = input.name.trim();
@@ -239,6 +308,7 @@ export function createActor(input: CreateActorInput): ActorState {
 
   const feats = input.feats !== undefined ? [...input.feats] : [];
   const featSkills: SkillId[] = [];
+  let featBonusMasterySlots = 0;
   const featAttrBonuses: Record<AbilityId, number> = {
     STR: 0,
     DEX: 0,
@@ -252,6 +322,7 @@ export function createActor(input: CreateActorInput): ActorState {
     if (feat === undefined) {
       throw new CommandRejectedError('INVALID_COMMAND_PAYLOAD', `error.feat.unknown:${featId}`);
     }
+    featBonusMasterySlots += feat.bonusWeaponMasteries ?? 0;
     if (feat.bonusSkillProficiency !== undefined) {
       featSkills.push(feat.bonusSkillProficiency);
     }
@@ -273,8 +344,7 @@ export function createActor(input: CreateActorInput): ActorState {
     raceDef.freeSkillProficiencyChoices > 0 &&
     (input.extraSkillProficiencies === undefined || input.extraSkillProficiencies.length === 0)
   ) {
-    // Default deterministic bonus skill for Human if none explicitly picked
-    for (const candidate of ['PERSUASION', 'PERCEPTION', 'SURVIVAL'] as const) {
+    for (const candidate of ['PERSUASION', 'PERCEPTION', 'SURVIVAL', 'HISTORY'] as const) {
       if (!mergedSkills.has(candidate)) {
         mergedSkills.add(candidate);
         break;
@@ -288,7 +358,14 @@ export function createActor(input: CreateActorInput): ActorState {
       ? [...input.skillExpertise]
       : skillList.slice(0, classDef.initialExpertiseCount);
 
-  const prog = getClassProgressionAtLevel(input.classId, level);
+  const prog = getClassProgressionAtLevel(input.classId, level, subclassOrPactId);
+  const totalMasterySlots = prog.weaponMasterySlots + featBonusMasterySlots;
+  const weaponMasteries = resolveValidatedWeaponMasteries(
+    input.classId,
+    totalMasterySlots,
+    input.weaponMasteries,
+  );
+
   const initialEffectiveAttrs = {} as Record<AbilityId, number>;
   for (const ab of ABILITY_IDS) {
     const cap = prog.attributeCapOverrides[ab] ?? DEFAULT_ATTRIBUTE_CAP;
@@ -333,6 +410,7 @@ export function createActor(input: CreateActorInput): ActorState {
     skillProficiencies: skillList,
     skillExpertise,
     savingThrowProficiencies: [...classDef.savingThrowProficiencies],
+    weaponMasteries,
     feats,
     classResources,
     racialTraitUses: {},
@@ -343,6 +421,8 @@ export function createActor(input: CreateActorInput): ActorState {
       activeTotemIds: [],
       imbuedElement: null,
       suppressedRegenUntilSecond: null,
+      vexAdvantageTargetId: null,
+      sappedNextAttackDisadvantage: false,
     },
     vitality: {
       hpCurrent: hpBaseMax,
@@ -355,6 +435,22 @@ export function createActor(input: CreateActorInput): ActorState {
     inventory: input.initialInventory !== undefined ? [...input.initialInventory] : [],
     equipment: createEmptyEquipment(),
     conditions: [],
+  };
+}
+
+export function assignActorWeaponMasteries(
+  actor: ActorState,
+  templateIds: readonly string[],
+): ActorState {
+  const sheet = computeActorSheet(actor);
+  const validated = resolveValidatedWeaponMasteries(
+    actor.classId,
+    sheet.weaponMasterySlots,
+    templateIds,
+  );
+  return {
+    ...actor,
+    weaponMasteries: validated,
   };
 }
 
@@ -381,7 +477,11 @@ export function computeActorSheet(actor: ActorState): ComputedActorSheet {
   const raceDef = getRaceDefinition(actor.raceId);
   const categoryDef = getRaceCategoryDefinition(raceDef.category);
   const classDef = getClassDefinition(actor.classId);
-  const progression = getClassProgressionAtLevel(actor.classId, actor.level);
+  const progression = getClassProgressionAtLevel(
+    actor.classId,
+    actor.level,
+    actor.subclassOrPactId,
+  );
   const proficiencyBonus = calculateProficiencyBonus(actor.level);
 
   const workingConditions: AppliedCondition[] = [...actor.conditions];
@@ -403,10 +503,12 @@ export function computeActorSheet(actor: ActorState): ComputedActorSheet {
     CHA: 0,
   };
   let featInitiativeBonus = 0;
+  let featBonusMasterySlots = 0;
   for (const featId of actor.feats) {
     const feat = FEAT_CATALOG[featId];
     if (feat !== undefined) {
       featInitiativeBonus += feat.initiativeBonus;
+      featBonusMasterySlots += feat.bonusWeaponMasteries ?? 0;
       if (feat.abilityBonus !== undefined) {
         for (const ab of ABILITY_IDS) {
           featAttrBonuses[ab] += feat.abilityBonus[ab] ?? 0;
@@ -436,7 +538,10 @@ export function computeActorSheet(actor: ActorState): ComputedActorSheet {
   }
   preEncumbranceStr = Math.max(1, Math.min(30, preEncumbranceStr));
 
-  const totalLoad = calculateTotalInventoryLoad(actor.inventory);
+  const totalLoad = calculateTotalInventoryLoad(actor.inventory, {
+    equippedArmorId: actor.equipment.armor,
+    ignoreEquippedHeavyArmorPenalty: raceDef.ignoresHeavyArmorLoadPenalty,
+  });
   const maxCarryLoad = calculateMaxCarryLoad(
     preEncumbranceStr,
     raceDef.carryCapacityBonus,
@@ -486,7 +591,7 @@ export function computeActorSheet(actor: ActorState): ComputedActorSheet {
   let conditionMaxHpMod = 0;
   let checkDcPenalty = 0;
   let disadvantageOnChecks = false;
-  let disadvantageOnAttacks = false;
+  let disadvantageOnAttacks = actor.activeClassStates.sappedNextAttackDisadvantage;
   let disadvantageOnSaves = false;
   const blockedTagsSet = new Set<string>();
 
@@ -590,7 +695,6 @@ export function computeActorSheet(actor: ActorState): ComputedActorSheet {
       abilityModifiers[ability] + (isProficient ? proficiencyBonus : 0) + paladinAuraBonus;
   }
 
-  // Damage resistances & immunities
   const resistancesSet = new Set<DamageType>(raceDef.resistances);
   const immunitiesSet = new Set<DamageType>();
 
@@ -618,6 +722,7 @@ export function computeActorSheet(actor: ActorState): ComputedActorSheet {
 
   const hasFrozen = workingConditions.some((c) => c.conditionId === 'FROZEN');
   const coldBloodInitMod = hasFrozen ? raceDef.frozenInitiativePenalty : 0;
+  const weaponMasterySlots = progression.weaponMasterySlots + featBonusMasterySlots;
 
   return {
     actorId: actor.id,
@@ -640,6 +745,8 @@ export function computeActorSheet(actor: ActorState): ComputedActorSheet {
       resistances: [...resistancesSet],
       vulnerabilities: [],
     },
+    weaponMasterySlots,
+    activeWeaponMasteries: actor.weaponMasteries.slice(0, weaponMasterySlots),
     totalLoad,
     maxCarryLoad,
     isOverloaded,
@@ -653,6 +760,7 @@ export function computeActorSheet(actor: ActorState): ComputedActorSheet {
     charmSaveBonus: categoryDef.charmSaveBonus,
     fearSaveBonus: categoryDef.fearSaveBonus + raceDef.fearSaveBonus,
     bleedingSaveBonus: categoryDef.bleedingSaveBonus,
+    climateAndExhaustionSaveBonus: raceDef.climateAndExhaustionSaveBonus,
     magicMentalSaveAdvantage: raceDef.magicMentalSaveAdvantage,
     xpBonusPercent: raceDef.xpBonusPercent,
     checkDcPenalty,
@@ -706,11 +814,6 @@ export interface DamageOutcome {
   readonly diedPermanently: boolean;
 }
 
-/**
- * Applies damage with full DamageType resistance/immunity mitigation, Troll Fire/Acid
- * regeneration suppression, Orc Relentless Endurance (1/long rest stay at 1 HP),
- * and non-instant-death Agony transition.
- */
 export function applyDamageToActor(
   actor: ActorState,
   rawDamage: number,
@@ -768,7 +871,6 @@ export function applyDamageToActor(
     const nextHp = Math.max(0, actor.vitality.hpCurrent - remainingDamage);
 
     if (nextHp === 0) {
-      // Check Orc Relentless Endurance (1/long rest stay at 1 HP instead of AGONY)
       const usedRelentless = actor.racialTraitUses.relentless_endurance ?? 0;
       if (usedRelentless < raceDef.relentlessEnduranceUsesPerLongRest) {
         return {
@@ -838,7 +940,6 @@ export function applyDamageToActor(
     };
   }
 
-  // Already at 0 HP (AGONY or STABILIZED)
   const addedFailures = isCriticalHit ? 2 : 1;
   const totalFailures = Math.min(3, actor.vitality.deathSaves.failures + addedFailures);
   const diedPermanently = totalFailures >= 3;
@@ -1066,6 +1167,7 @@ export function awardActorExperience(
     }
   }
 
+  const classDef = getClassDefinition(actor.classId);
   const tempActor: ActorState = {
     ...actor,
     level: targetLevel,
@@ -1074,6 +1176,18 @@ export function awardActorExperience(
     feats: updatedFeats,
   };
   const nextSheet = computeActorSheet(tempActor);
+
+  // Auto-fill newly unlocked Weapon Mastery slots with class defaults if unchosen
+  const expandedMasteries = [...actor.weaponMasteries];
+  for (const candidate of classDef.defaultWeaponMasteryTemplates) {
+    if (expandedMasteries.length >= nextSheet.weaponMasterySlots) {
+      break;
+    }
+    if (!expandedMasteries.includes(candidate)) {
+      expandedMasteries.push(candidate);
+    }
+  }
+
   const hpGain = Math.max(0, nextSheet.maxHp - sheet.maxHp);
   const freshMaxPools = createInitialDualResources(
     actor.classId,
@@ -1085,6 +1199,7 @@ export function awardActorExperience(
   return {
     actor: {
       ...tempActor,
+      weaponMasteries: expandedMasteries,
       vitality: {
         ...tempActor.vitality,
         hpBaseMax: nextSheet.maxHp,
@@ -1133,12 +1248,11 @@ export function performActorRest(
 
   const effectiveRest = restKind === 'TRANCE' ? 'LONG_REST' : restKind;
   const raceDef = getRaceDefinition(actor.raceId);
-
   const nextResources = recoverDualResourcesOnRest(actor, sheet.effectiveAttributes, effectiveRest);
 
   if (effectiveRest === 'LONG_REST') {
     const cleanedConditions = actor.conditions.filter(
-      (c) => c.conditionId !== 'WOUNDED' && c.conditionId !== 'AGONY',
+      (c) => c.conditionId !== 'WOUNDED' && c.conditionId !== 'AGONY' && c.conditionId !== 'PRONE',
     );
     return {
       ...actor,
@@ -1147,6 +1261,8 @@ export function performActorRest(
       activeClassStates: {
         ...actor.activeClassStates,
         furyActive: false,
+        vexAdvantageTargetId: null,
+        sappedNextAttackDisadvantage: false,
       },
       classResources: nextResources,
       vitality: {
@@ -1158,7 +1274,6 @@ export function performActorRest(
     };
   }
 
-  // SHORT_REST (1h): heals baseline + Troll racial bonus (level + CON_mod)
   const trollBonus =
     raceDef.shortRestBonusHpPerLevel > 0
       ? actor.level * raceDef.shortRestBonusHpPerLevel + Math.max(0, sheet.abilityModifiers.CON)
@@ -1172,7 +1287,7 @@ export function performActorRest(
   };
 }
 
-// Commands for Actor creation, checks, combat damage, inventory, and conditions
+// Commands
 
 export type CreateProtagonistCommand = GameCommand<
   'CREATE_PROTAGONIST',
@@ -1187,6 +1302,7 @@ export type CreateProtagonistCommand = GameCommand<
     readonly attributeMethod: AttributeGenerationMethod;
     readonly extraSkillProficiencies?: readonly SkillId[];
     readonly skillExpertise?: readonly SkillId[];
+    readonly weaponMasteries?: readonly string[];
     readonly initialInventory?: readonly InventoryItem[];
   }
 >;
@@ -1272,19 +1388,24 @@ function advanceActorConditionsOnTimeHook(ctx: TurnExecutionContext, deltaSecond
     const raceDef = getRaceDefinition(actor.raceId);
     const sheet = computeActorSheet(actor);
 
-    // Out-of-combat Troll blood regeneration (1 HP/min unless BURNED or recent Fire/Acid)
+    // Out-of-combat Troll blood regeneration capped at outOfCombatRegenMaxHpPercent (50% maxHp)
     if (
       ctx.getCombatRound() === null &&
       crossedMinutes > 0 &&
       raceDef.outOfCombatRegenHpPerMinute > 0 &&
       actor.vitality.hpCurrent > 0 &&
-      actor.vitality.hpCurrent < sheet.maxHp &&
       !actor.conditions.some((c) => c.conditionId === 'BURNED') &&
       currentTotalSeconds >= (actor.activeClassStates.suppressedRegenUntilSecond ?? 0)
     ) {
-      const regenAmount = crossedMinutes * raceDef.outOfCombatRegenHpPerMinute;
-      actor = healActor(actor, regenAmount);
-      ctx.setActor(actor);
+      const regenCap = Math.ceil((sheet.maxHp * raceDef.outOfCombatRegenMaxHpPercent) / 100);
+      if (actor.vitality.hpCurrent < regenCap) {
+        const potentialHeal = crossedMinutes * raceDef.outOfCombatRegenHpPerMinute;
+        const allowedHeal = Math.min(potentialHeal, regenCap - actor.vitality.hpCurrent);
+        if (allowedHeal > 0) {
+          actor = healActor(actor, allowedHeal);
+          ctx.setActor(actor);
+        }
+      }
     }
 
     if (actor.conditions.length === 0) {
@@ -1425,6 +1546,9 @@ export function registerActorCommands(registry: CommandRegistry): CommandRegistr
       ...(cmd.payload.skillExpertise !== undefined
         ? { skillExpertise: cmd.payload.skillExpertise }
         : {}),
+      ...(cmd.payload.weaponMasteries !== undefined
+        ? { weaponMasteries: cmd.payload.weaponMasteries }
+        : {}),
       ...(cmd.payload.initialInventory !== undefined
         ? { initialInventory: cmd.payload.initialInventory }
         : {}),
@@ -1490,7 +1614,6 @@ export function registerActorCommands(registry: CommandRegistry): CommandRegistr
       disadvantageSources: (cmd.payload.disadvantageSources ?? 0) + (conditionDisadvantage ? 1 : 0),
     });
 
-    // Rogue Level 11+ Reliable Talent: natural 2..9 on proficient skill checks floor at 10 (nat 1 remains CRITICAL_FAILURE)
     if (
       cmd.payload.skillId !== undefined &&
       actor.skillProficiencies.includes(cmd.payload.skillId) &&
@@ -1509,7 +1632,6 @@ export function registerActorCommands(registry: CommandRegistry): CommandRegistr
       };
     }
 
-    // Warrior Level 15+ Superior Critical (19-20 on attack rolls)
     if (
       cmd.payload.category === 'ATTACK_ROLL' &&
       result.naturalRoll >= sheet.progression.criticalHitMinNaturalRoll &&

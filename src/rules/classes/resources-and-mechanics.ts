@@ -4,6 +4,7 @@ import {
   type ClassId,
   type ClassResourceState,
   CommandRejectedError,
+  type DamageType,
   type DualClassResources,
 } from '../../core/index.js';
 import { getRaceCategoryDefinition, getRaceDefinition } from '../ancestries/index.js';
@@ -74,20 +75,16 @@ export function computeSecondaryResourceSpec(
 
   switch (def.secondaryResourceId) {
     case 'ADRENALINE':
-      // Builds dynamically in combat: 3 at Lv1 up to 10 at Lv20
       return { max: Math.min(10, 3 + Math.floor(level / 3)), startsFull: false };
     case 'SUBTERFUGE':
-      // Starts full, refills on short rest & advantage/dodge: 2 + floor(level / 2)
       return { max: 2 + Math.floor(level / 2), startsFull: true };
     case 'KI': {
       const wisMod = calculateAbilityModifier(effectiveAttributes.WIS);
       return { max: Math.max(2, level + Math.max(0, wisMod)), startsFull: true };
     }
     case 'FURY':
-      // Accumulates 0..10 in combat
       return { max: 10, startsFull: false };
     case 'CONCENTRATION':
-      // Charges via cantrips/analysis: 3 at Lv1 up to 12 at Lv20
       return { max: 3 + Math.floor(level / 2), startsFull: false };
     case 'FAITH':
       return { max: 2 + Math.floor(level / 2), startsFull: true };
@@ -96,13 +93,10 @@ export function computeSecondaryResourceSpec(
       return { max: Math.max(2, level + Math.max(0, chaMod)), startsFull: true };
     }
     case 'FAVOR':
-      // Contract favor with Patron: scales 3..10, starts at 2 initial pact credit
       return { max: Math.min(10, 3 + Math.floor(level / 3)), startsFull: false };
     case 'BOND':
-      // Symbiotic capacity for permanent/active summons & ultimates: scales 3..12
       return { max: 3 + Math.floor(level / 2), startsFull: true };
     case 'WILD_ESSENCE':
-      // Charges via cantrips/spells & rests: scales 2..12
       return { max: 2 + Math.floor(level / 2), startsFull: true };
     default:
       return { max: 0, startsFull: false };
@@ -176,13 +170,11 @@ export function recoverDualResourcesOnRest(
         return { ...pool, current: 0 };
       }
       if (pool.id === 'FAVOR') {
-        // Warlock Favor persists as contract balance (does not wipe or magically max out without clauses)
         return clampPoolToAvailable(pool, Math.max(pool.current, 1));
       }
       return { ...pool, current: maxAvail };
     }
 
-    // SHORT_REST (1h)
     switch (pool.id) {
       case 'VIGOR': {
         const gain = Math.max(1, Math.floor(pool.max * 0.5));
@@ -238,7 +230,7 @@ export function recoverPostCombatResources(
   return { primary: nextPrimary, secondary: nextSecondary };
 }
 
-// --- Specific Class Mechanics ---
+// --- Martial Class Mechanics ---
 
 export function triggerWarriorAdrenaline(
   actor: ActorState,
@@ -342,6 +334,8 @@ export function activateBarbarianFuryState(actor: ActorState): ActorState {
   };
 }
 
+// --- Mystic Class Mechanics ---
+
 export function chargeMageConcentration(
   actor: ActorState,
   source: 'CANTRIP' | 'ANALYZE_ENEMY',
@@ -374,7 +368,7 @@ export function castMageSpellWithConcentration(
   if (actor.classId !== 'MAGE') {
     throw new CommandRejectedError('INVALID_COMMAND_PAYLOAD', 'error.class.not_mage');
   }
-  const prog = getClassProgressionAtLevel(actor.classId, actor.level);
+  const prog = getClassProgressionAtLevel(actor.classId, actor.level, actor.subclassOrPactId);
   if (rank > prog.maxSpellRank) {
     throw new CommandRejectedError('INVALID_COMMAND_PAYLOAD', 'error.spell.rank_locked');
   }
@@ -419,6 +413,62 @@ export function castMageSpellWithConcentration(
     },
     manaSpent: manaCost,
     spellDcBonus: dcPts,
+  };
+}
+
+export function gainPriestFaith(
+  actor: ActorState,
+  trigger: 'DOGMA_ACT' | 'SAVED_DYING' | 'PURGED_CORRUPTION',
+): ActorState {
+  if (actor.classId !== 'PRIEST') {
+    throw new CommandRejectedError('INVALID_COMMAND_PAYLOAD', 'error.class.not_priest');
+  }
+  const gain = trigger === 'SAVED_DYING' ? 2 : 1;
+  return {
+    ...actor,
+    classResources: {
+      ...actor.classResources,
+      secondary: clampPoolToAvailable(
+        actor.classResources.secondary,
+        actor.classResources.secondary.current + gain,
+      ),
+    },
+  };
+}
+
+export function channelPriestDogma(
+  actor: ActorState,
+  effect: 'SANCTUARY_AEGIS' | 'DOGMA_REBUKE' | 'LIFT_FROM_AGONY',
+  faithCost = 2,
+): {
+  readonly actor: ActorState;
+  readonly damageOrHealBonus: number;
+  readonly damageType: DamageType;
+} {
+  if (actor.classId !== 'PRIEST') {
+    throw new CommandRejectedError('INVALID_COMMAND_PAYLOAD', 'error.class.not_priest');
+  }
+  const actualCost = actor.level >= 20 && effect === 'LIFT_FROM_AGONY' ? 0 : faithCost;
+  if (actualCost > actor.classResources.secondary.current) {
+    throw new CommandRejectedError('INSUFFICIENT_RESOURCE', 'error.resource.insufficient:FAITH');
+  }
+
+  const damageType: DamageType =
+    actor.subclassOrPactId === 'DOGMA_ASHEN_URN' ? 'NECROTIC' : 'RADIANT';
+
+  return {
+    actor: {
+      ...actor,
+      classResources: {
+        ...actor.classResources,
+        secondary: clampPoolToAvailable(
+          actor.classResources.secondary,
+          actor.classResources.secondary.current - actualCost,
+        ),
+      },
+    },
+    damageOrHealBonus: actor.level * 2 + 4,
+    damageType,
   };
 }
 
@@ -576,8 +626,12 @@ export function castDruidSpellAndChargeEssence(actor: ActorState, rank: SpellRan
   if (actor.classId !== 'DRUID') {
     throw new CommandRejectedError('INVALID_COMMAND_PAYLOAD', 'error.class.not_druid');
   }
-  const prog = getClassProgressionAtLevel('DRUID', actor.level);
-  if (actor.activeClassStates.wildShapeFormId !== null && !prog.canDruidCastInWildShape) {
+  const prog = getClassProgressionAtLevel('DRUID', actor.level, actor.subclassOrPactId);
+  const isFullBeastShape =
+    actor.activeClassStates.wildShapeFormId !== null &&
+    actor.activeClassStates.wildShapeFormId !== 'PRIMAL_ASPECT_MINOR';
+
+  if (isFullBeastShape && !prog.canDruidCastInWildShape) {
     throw new CommandRejectedError(
       'INVALID_COMMAND_PAYLOAD',
       'error.druid.cannot_cast_in_wild_shape_yet',
@@ -620,7 +674,16 @@ export function transformDruidWildShape(
     };
   }
 
-  const actualCost = actor.level >= 20 ? 0 : essenceCost;
+  // Levels 1-2 only unlock PRIMAL_ASPECT_MINOR (1 Essence); full beast forms unlock at Level 3+
+  if (actor.level < 3 && formId !== 'PRIMAL_ASPECT_MINOR') {
+    throw new CommandRejectedError(
+      'INVALID_COMMAND_PAYLOAD',
+      'error.druid.full_wild_shape_requires_level_3',
+    );
+  }
+
+  const baseCost = formId === 'PRIMAL_ASPECT_MINOR' ? 1 : essenceCost;
+  const actualCost = actor.level >= 20 ? 0 : baseCost;
   if (actualCost > actor.classResources.secondary.current) {
     throw new CommandRejectedError(
       'INSUFFICIENT_RESOURCE',
@@ -628,11 +691,13 @@ export function transformDruidWildShape(
     );
   }
 
+  const tempHpGrant = formId === 'PRIMAL_ASPECT_MINOR' ? actor.level + 2 : actor.level * 3;
+
   return {
     ...actor,
     vitality: {
       ...actor.vitality,
-      tempHp: Math.max(actor.vitality.tempHp, actor.level * 3),
+      tempHp: Math.max(actor.vitality.tempHp, tempHpGrant),
     },
     classResources: {
       ...actor.classResources,
@@ -648,11 +713,17 @@ export function transformDruidWildShape(
   };
 }
 
+// --- Hybrid Dual-Resource Mechanics (Vigor + Mana) ---
+
 export function executePaladinOathSmite(
   actor: ActorState,
   vigorCost: number,
   manaInjected: number,
-): { readonly actor: ActorState; readonly bonusDamageDiceD8: number } {
+): {
+  readonly actor: ActorState;
+  readonly bonusDamageDiceD8: number;
+  readonly damageType: DamageType;
+} {
   if (actor.classId !== 'PALADIN') {
     throw new CommandRejectedError('INVALID_COMMAND_PAYLOAD', 'error.class.not_paladin');
   }
@@ -662,6 +733,11 @@ export function executePaladinOathSmite(
   if (manaInjected <= 0 || manaInjected > actor.classResources.secondary.current) {
     throw new CommandRejectedError('INSUFFICIENT_RESOURCE', 'error.resource.insufficient:MANA');
   }
+
+  const damageType: DamageType =
+    actor.subclassOrPactId === 'OATH_ASH' || actor.subclassOrPactId === 'OATH_VENGEANCE'
+      ? 'NECROTIC'
+      : 'RADIANT';
 
   return {
     actor: {
@@ -678,5 +754,194 @@ export function executePaladinOathSmite(
       },
     },
     bonusDamageDiceD8: 1 + Math.floor(manaInjected / 2),
+    damageType,
+  };
+}
+
+export function castRangerHuntersMark(
+  actor: ActorState,
+  targetId: string,
+  manaCost = 2,
+): ActorState {
+  if (actor.classId !== 'RANGER') {
+    throw new CommandRejectedError('INVALID_COMMAND_PAYLOAD', 'error.class.not_ranger');
+  }
+  if (manaCost > actor.classResources.secondary.current) {
+    throw new CommandRejectedError('INSUFFICIENT_RESOURCE', 'error.resource.insufficient:MANA');
+  }
+  const existing = actor.activeClassStates.markedTargetIds;
+  const nextMarked = existing.includes(targetId) ? existing : [...existing, targetId];
+  return {
+    ...actor,
+    classResources: {
+      ...actor.classResources,
+      secondary: clampPoolToAvailable(
+        actor.classResources.secondary,
+        actor.classResources.secondary.current - manaCost,
+      ),
+    },
+    activeClassStates: {
+      ...actor.activeClassStates,
+      markedTargetIds: nextMarked,
+    },
+  };
+}
+
+export function executeRangerMarkedAttack(
+  actor: ActorState,
+  targetId: string,
+  vigorCost = 2,
+): {
+  readonly actor: ActorState;
+  readonly isQuarryMarked: boolean;
+  readonly bonusMarkDieSides: 6 | 8 | 10 | null;
+  readonly ignoresCover: boolean;
+} {
+  if (actor.classId !== 'RANGER') {
+    throw new CommandRejectedError('INVALID_COMMAND_PAYLOAD', 'error.class.not_ranger');
+  }
+  if (vigorCost > actor.classResources.primary.current) {
+    throw new CommandRejectedError('INSUFFICIENT_RESOURCE', 'error.resource.insufficient:VIGOR');
+  }
+  const isMarked = actor.activeClassStates.markedTargetIds.includes(targetId);
+  const bonusDie: 6 | 8 | 10 | null = !isMarked
+    ? null
+    : actor.level >= 17
+      ? 10
+      : actor.level >= 9
+        ? 8
+        : 6;
+
+  return {
+    actor: {
+      ...actor,
+      classResources: {
+        ...actor.classResources,
+        primary: clampPoolToAvailable(
+          actor.classResources.primary,
+          actor.classResources.primary.current - vigorCost,
+        ),
+      },
+    },
+    isQuarryMarked: isMarked,
+    bonusMarkDieSides: bonusDie,
+    ignoresCover: isMarked,
+  };
+}
+
+export function imbueShamanWeapon(
+  actor: ActorState,
+  element: 'FIRE' | 'COLD' | 'LIGHTNING' | 'THUNDER',
+  manaCost = 2,
+): ActorState {
+  if (actor.classId !== 'SHAMAN') {
+    throw new CommandRejectedError('INVALID_COMMAND_PAYLOAD', 'error.class.not_shaman');
+  }
+  if (manaCost > actor.classResources.secondary.current) {
+    throw new CommandRejectedError('INSUFFICIENT_RESOURCE', 'error.resource.insufficient:MANA');
+  }
+  return {
+    ...actor,
+    classResources: {
+      ...actor.classResources,
+      secondary: clampPoolToAvailable(
+        actor.classResources.secondary,
+        actor.classResources.secondary.current - manaCost,
+      ),
+    },
+    activeClassStates: {
+      ...actor.activeClassStates,
+      imbuedElement: element,
+    },
+  };
+}
+
+export function deployShamanSpiritTotem(
+  actor: ActorState,
+  totemId: string,
+  vigorCost = 1,
+  manaCost = 2,
+): ActorState {
+  if (actor.classId !== 'SHAMAN') {
+    throw new CommandRejectedError('INVALID_COMMAND_PAYLOAD', 'error.class.not_shaman');
+  }
+  const prog = getClassProgressionAtLevel('SHAMAN', actor.level, actor.subclassOrPactId);
+  if (prog.maxActiveTotems <= 0) {
+    throw new CommandRejectedError('INVALID_COMMAND_PAYLOAD', 'error.shaman.totems_locked');
+  }
+  const actualVigor = actor.level >= 20 ? 0 : vigorCost;
+  const actualMana = actor.level >= 20 ? 1 : manaCost;
+  if (actualVigor > actor.classResources.primary.current) {
+    throw new CommandRejectedError('INSUFFICIENT_RESOURCE', 'error.resource.insufficient:VIGOR');
+  }
+  if (actualMana > actor.classResources.secondary.current) {
+    throw new CommandRejectedError('INSUFFICIENT_RESOURCE', 'error.resource.insufficient:MANA');
+  }
+
+  const currentTotems = [...actor.activeClassStates.activeTotemIds];
+  if (!currentTotems.includes(totemId)) {
+    while (currentTotems.length >= prog.maxActiveTotems) {
+      currentTotems.shift();
+    }
+    currentTotems.push(totemId);
+  }
+
+  return {
+    ...actor,
+    classResources: {
+      primary: clampPoolToAvailable(
+        actor.classResources.primary,
+        actor.classResources.primary.current - actualVigor,
+      ),
+      secondary: clampPoolToAvailable(
+        actor.classResources.secondary,
+        actor.classResources.secondary.current - actualMana,
+      ),
+    },
+    activeClassStates: {
+      ...actor.activeClassStates,
+      activeTotemIds: currentTotems,
+    },
+  };
+}
+
+export function useBardicInspirationAndFlourish(
+  actor: ActorState,
+  vigorCost = 2,
+  manaCost = 2,
+): {
+  readonly actor: ActorState;
+  readonly inspirationDieSides: 6 | 8 | 10 | 12;
+  readonly flourishAcBonus: number;
+} {
+  if (actor.classId !== 'BARD') {
+    throw new CommandRejectedError('INVALID_COMMAND_PAYLOAD', 'error.class.not_bard');
+  }
+  if (vigorCost > actor.classResources.primary.current) {
+    throw new CommandRejectedError('INSUFFICIENT_RESOURCE', 'error.resource.insufficient:VIGOR');
+  }
+  if (manaCost > actor.classResources.secondary.current) {
+    throw new CommandRejectedError('INSUFFICIENT_RESOURCE', 'error.resource.insufficient:MANA');
+  }
+
+  const prog = getClassProgressionAtLevel('BARD', actor.level, actor.subclassOrPactId);
+  const die = prog.bardicInspirationDieSides ?? 6;
+
+  return {
+    actor: {
+      ...actor,
+      classResources: {
+        primary: clampPoolToAvailable(
+          actor.classResources.primary,
+          actor.classResources.primary.current - vigorCost,
+        ),
+        secondary: clampPoolToAvailable(
+          actor.classResources.secondary,
+          actor.classResources.secondary.current - manaCost,
+        ),
+      },
+    },
+    inspirationDieSides: die,
+    flourishAcBonus: actor.level >= 10 ? 3 : 2,
   };
 }

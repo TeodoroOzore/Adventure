@@ -33,6 +33,7 @@ export interface RaceDefinition {
   readonly id: RaceId;
   readonly category: RaceCategoryId;
   readonly abilityBonuses: Partial<Record<AbilityId, number>>;
+  readonly extraFreeAttributeChoicesCount: number;
   readonly optionalAbilityChoicePool: readonly AbilityId[];
   readonly freeSkillProficiencyChoices: number;
   readonly bonusSkillProficiencies: readonly SkillId[];
@@ -40,6 +41,7 @@ export interface RaceDefinition {
   readonly visionOverride: VisionMode | null;
   readonly resistances: readonly DamageType[];
   readonly carryCapacityBonus: number;
+  readonly ignoresHeavyArmorLoadPenalty: boolean;
   readonly hpPerLevelBonus: number;
   readonly naturalBaseAc: number | null;
   readonly naturalWeaponOverride: NaturalWeaponProfile | null;
@@ -49,6 +51,7 @@ export interface RaceDefinition {
   readonly diseaseSaveBonus: number;
   readonly poisonSaveBonus: number;
   readonly fearSaveBonus: number;
+  readonly climateAndExhaustionSaveBonus: number;
   readonly magicMentalSaveAdvantage: boolean;
   readonly initiativeBonus: number;
   readonly frozenInitiativePenalty: number;
@@ -57,6 +60,7 @@ export interface RaceDefinition {
   readonly relentlessEnduranceUsesPerLongRest: number;
   readonly shortRestBonusHpPerLevel: number;
   readonly outOfCombatRegenHpPerMinute: number;
+  readonly outOfCombatRegenMaxHpPercent: number;
   readonly freeDisengage: boolean;
   readonly acBonusVsOpportunityAndRanged: number;
   readonly halveFallDamageAndLandOnFeet: boolean;
@@ -136,11 +140,12 @@ export const RACE_CATEGORY_CATALOG: Readonly<Record<RaceCategoryId, RaceCategory
 } as const;
 
 export const RACE_CATALOG: Readonly<Record<RaceId, RaceDefinition>> = {
-  // 1. Hume
+  // 1. Hume (All normalized to exact +3 total attribute budget: +1/+1 family + +1 subrace)
   HUMAN: {
     id: 'HUMAN',
     category: 'HUME',
     abilityBonuses: {},
+    extraFreeAttributeChoicesCount: 1,
     optionalAbilityChoicePool: [],
     freeSkillProficiencyChoices: 1,
     bonusSkillProficiencies: [],
@@ -148,15 +153,17 @@ export const RACE_CATALOG: Readonly<Record<RaceId, RaceDefinition>> = {
     visionOverride: null,
     resistances: [],
     carryCapacityBonus: 0,
+    ignoresHeavyArmorLoadPenalty: false,
     hpPerLevelBonus: 0,
     naturalBaseAc: null,
     naturalWeaponOverride: null,
     supportsTranceRestOverride: false,
-    xpBonusPercent: 2,
+    xpBonusPercent: 10,
     manaMaxPercentBonus: 0,
     diseaseSaveBonus: 0,
     poisonSaveBonus: 0,
     fearSaveBonus: 0,
+    climateAndExhaustionSaveBonus: 0,
     magicMentalSaveAdvantage: false,
     initiativeBonus: 0,
     frozenInitiativePenalty: 0,
@@ -165,6 +172,7 @@ export const RACE_CATALOG: Readonly<Record<RaceId, RaceDefinition>> = {
     relentlessEnduranceUsesPerLongRest: 0,
     shortRestBonusHpPerLevel: 0,
     outOfCombatRegenHpPerMinute: 0,
+    outOfCombatRegenMaxHpPercent: 0,
     freeDisengage: false,
     acBonusVsOpportunityAndRanged: 0,
     halveFallDamageAndLandOnFeet: false,
@@ -178,14 +186,16 @@ export const RACE_CATALOG: Readonly<Record<RaceId, RaceDefinition>> = {
   DWARF: {
     id: 'DWARF',
     category: 'HUME',
-    abilityBonuses: { CON: 2, WIS: 1 },
+    abilityBonuses: { CON: 1 },
+    extraFreeAttributeChoicesCount: 0,
     optionalAbilityChoicePool: [],
     freeSkillProficiencyChoices: 0,
-    bonusSkillProficiencies: [],
+    bonusSkillProficiencies: ['HISTORY'],
     skillCheckBonuses: {},
     visionOverride: 'DARKVISION',
     resistances: ['POISON'],
     carryCapacityBonus: 0,
+    ignoresHeavyArmorLoadPenalty: true,
     hpPerLevelBonus: 0,
     naturalBaseAc: null,
     naturalWeaponOverride: null,
@@ -195,6 +205,7 @@ export const RACE_CATALOG: Readonly<Record<RaceId, RaceDefinition>> = {
     diseaseSaveBonus: 0,
     poisonSaveBonus: 2,
     fearSaveBonus: 0,
+    climateAndExhaustionSaveBonus: 0,
     magicMentalSaveAdvantage: false,
     initiativeBonus: 0,
     frozenInitiativePenalty: 0,
@@ -203,6 +214,7 @@ export const RACE_CATALOG: Readonly<Record<RaceId, RaceDefinition>> = {
     relentlessEnduranceUsesPerLongRest: 0,
     shortRestBonusHpPerLevel: 0,
     outOfCombatRegenHpPerMinute: 0,
+    outOfCombatRegenMaxHpPercent: 0,
     freeDisengage: false,
     acBonusVsOpportunityAndRanged: 0,
     halveFallDamageAndLandOnFeet: false,
@@ -211,12 +223,17 @@ export const RACE_CATALOG: Readonly<Record<RaceId, RaceDefinition>> = {
     canHideInLightFoliage: false,
     forestTravelTimePermille: 1000,
     socialContextBonuses: { tradeCommerce: 2 },
-    traitKeys: ['trait.race.dwarf.poison_resistance', 'trait.race.dwarf.merchant_word'],
+    traitKeys: [
+      'trait.race.dwarf.poison_resistance',
+      'trait.race.dwarf.heavy_armor_mastery',
+      'trait.race.dwarf.merchant_word',
+    ],
   },
   GOLIATH: {
     id: 'GOLIATH',
     category: 'HUME',
-    abilityBonuses: { STR: 1, CON: 1 },
+    abilityBonuses: { STR: 1 },
+    extraFreeAttributeChoicesCount: 0,
     optionalAbilityChoicePool: [],
     freeSkillProficiencyChoices: 0,
     bonusSkillProficiencies: ['ATHLETICS'],
@@ -224,6 +241,7 @@ export const RACE_CATALOG: Readonly<Record<RaceId, RaceDefinition>> = {
     visionOverride: null,
     resistances: ['COLD'],
     carryCapacityBonus: 6,
+    ignoresHeavyArmorLoadPenalty: false,
     hpPerLevelBonus: 1,
     naturalBaseAc: null,
     naturalWeaponOverride: null,
@@ -233,6 +251,7 @@ export const RACE_CATALOG: Readonly<Record<RaceId, RaceDefinition>> = {
     diseaseSaveBonus: 0,
     poisonSaveBonus: 0,
     fearSaveBonus: 0,
+    climateAndExhaustionSaveBonus: 0,
     magicMentalSaveAdvantage: false,
     initiativeBonus: 0,
     frozenInitiativePenalty: 0,
@@ -241,6 +260,7 @@ export const RACE_CATALOG: Readonly<Record<RaceId, RaceDefinition>> = {
     relentlessEnduranceUsesPerLongRest: 0,
     shortRestBonusHpPerLevel: 0,
     outOfCombatRegenHpPerMinute: 0,
+    outOfCombatRegenMaxHpPercent: 0,
     freeDisengage: false,
     acBonusVsOpportunityAndRanged: 0,
     halveFallDamageAndLandOnFeet: false,
@@ -254,7 +274,8 @@ export const RACE_CATALOG: Readonly<Record<RaceId, RaceDefinition>> = {
   GNOME: {
     id: 'GNOME',
     category: 'HUME',
-    abilityBonuses: { INT: 2, DEX: 1 },
+    abilityBonuses: { INT: 1 },
+    extraFreeAttributeChoicesCount: 0,
     optionalAbilityChoicePool: [],
     freeSkillProficiencyChoices: 0,
     bonusSkillProficiencies: ['INVESTIGATION'],
@@ -262,6 +283,7 @@ export const RACE_CATALOG: Readonly<Record<RaceId, RaceDefinition>> = {
     visionOverride: 'LOW_LIGHT',
     resistances: [],
     carryCapacityBonus: -1,
+    ignoresHeavyArmorLoadPenalty: false,
     hpPerLevelBonus: 0,
     naturalBaseAc: null,
     naturalWeaponOverride: null,
@@ -271,6 +293,7 @@ export const RACE_CATALOG: Readonly<Record<RaceId, RaceDefinition>> = {
     diseaseSaveBonus: 0,
     poisonSaveBonus: 0,
     fearSaveBonus: 0,
+    climateAndExhaustionSaveBonus: 0,
     magicMentalSaveAdvantage: true,
     initiativeBonus: 0,
     frozenInitiativePenalty: 0,
@@ -279,6 +302,7 @@ export const RACE_CATALOG: Readonly<Record<RaceId, RaceDefinition>> = {
     relentlessEnduranceUsesPerLongRest: 0,
     shortRestBonusHpPerLevel: 0,
     outOfCombatRegenHpPerMinute: 0,
+    outOfCombatRegenMaxHpPercent: 0,
     freeDisengage: false,
     acBonusVsOpportunityAndRanged: 0,
     halveFallDamageAndLandOnFeet: false,
@@ -290,11 +314,12 @@ export const RACE_CATALOG: Readonly<Record<RaceId, RaceDefinition>> = {
     traitKeys: ['trait.race.gnome.gnomish_cunning', 'trait.race.gnome.analytical_mind'],
   },
 
-  // 2. Elfos
+  // 2. Elfos (+3 total attribute budget)
   HIGH_ELF: {
     id: 'HIGH_ELF',
     category: 'ELF',
     abilityBonuses: { INT: 2 },
+    extraFreeAttributeChoicesCount: 0,
     optionalAbilityChoicePool: ['WIS', 'CHA'],
     freeSkillProficiencyChoices: 0,
     bonusSkillProficiencies: ['ARCANA'],
@@ -302,6 +327,7 @@ export const RACE_CATALOG: Readonly<Record<RaceId, RaceDefinition>> = {
     visionOverride: null,
     resistances: ['ARCANE', 'PSYCHIC'],
     carryCapacityBonus: 0,
+    ignoresHeavyArmorLoadPenalty: false,
     hpPerLevelBonus: 0,
     naturalBaseAc: null,
     naturalWeaponOverride: null,
@@ -311,6 +337,7 @@ export const RACE_CATALOG: Readonly<Record<RaceId, RaceDefinition>> = {
     diseaseSaveBonus: 0,
     poisonSaveBonus: 0,
     fearSaveBonus: 0,
+    climateAndExhaustionSaveBonus: 0,
     magicMentalSaveAdvantage: false,
     initiativeBonus: 0,
     frozenInitiativePenalty: 0,
@@ -319,6 +346,7 @@ export const RACE_CATALOG: Readonly<Record<RaceId, RaceDefinition>> = {
     relentlessEnduranceUsesPerLongRest: 0,
     shortRestBonusHpPerLevel: 0,
     outOfCombatRegenHpPerMinute: 0,
+    outOfCombatRegenMaxHpPercent: 0,
     freeDisengage: false,
     acBonusVsOpportunityAndRanged: 0,
     halveFallDamageAndLandOnFeet: false,
@@ -333,6 +361,7 @@ export const RACE_CATALOG: Readonly<Record<RaceId, RaceDefinition>> = {
     id: 'DARK_ELF',
     category: 'ELF',
     abilityBonuses: { DEX: 2, CHA: 1 },
+    extraFreeAttributeChoicesCount: 0,
     optionalAbilityChoicePool: [],
     freeSkillProficiencyChoices: 0,
     bonusSkillProficiencies: ['STEALTH'],
@@ -340,6 +369,7 @@ export const RACE_CATALOG: Readonly<Record<RaceId, RaceDefinition>> = {
     visionOverride: 'SUPERIOR_DARKVISION',
     resistances: ['NECROTIC', 'POISON'],
     carryCapacityBonus: 0,
+    ignoresHeavyArmorLoadPenalty: false,
     hpPerLevelBonus: 0,
     naturalBaseAc: null,
     naturalWeaponOverride: null,
@@ -349,6 +379,7 @@ export const RACE_CATALOG: Readonly<Record<RaceId, RaceDefinition>> = {
     diseaseSaveBonus: 0,
     poisonSaveBonus: 2,
     fearSaveBonus: 0,
+    climateAndExhaustionSaveBonus: 0,
     magicMentalSaveAdvantage: false,
     initiativeBonus: 0,
     frozenInitiativePenalty: 0,
@@ -357,6 +388,7 @@ export const RACE_CATALOG: Readonly<Record<RaceId, RaceDefinition>> = {
     relentlessEnduranceUsesPerLongRest: 0,
     shortRestBonusHpPerLevel: 0,
     outOfCombatRegenHpPerMinute: 0,
+    outOfCombatRegenMaxHpPercent: 0,
     freeDisengage: false,
     acBonusVsOpportunityAndRanged: 0,
     halveFallDamageAndLandOnFeet: false,
@@ -371,6 +403,7 @@ export const RACE_CATALOG: Readonly<Record<RaceId, RaceDefinition>> = {
     id: 'SYLVAN_ELF',
     category: 'ELF',
     abilityBonuses: { DEX: 2, WIS: 1 },
+    extraFreeAttributeChoicesCount: 0,
     optionalAbilityChoicePool: [],
     freeSkillProficiencyChoices: 0,
     bonusSkillProficiencies: ['SURVIVAL'],
@@ -378,6 +411,7 @@ export const RACE_CATALOG: Readonly<Record<RaceId, RaceDefinition>> = {
     visionOverride: null,
     resistances: [],
     carryCapacityBonus: 0,
+    ignoresHeavyArmorLoadPenalty: false,
     hpPerLevelBonus: 0,
     naturalBaseAc: null,
     naturalWeaponOverride: null,
@@ -387,14 +421,16 @@ export const RACE_CATALOG: Readonly<Record<RaceId, RaceDefinition>> = {
     diseaseSaveBonus: 0,
     poisonSaveBonus: 0,
     fearSaveBonus: 0,
+    climateAndExhaustionSaveBonus: 0,
     magicMentalSaveAdvantage: false,
-    initiativeBonus: 0,
+    initiativeBonus: 1,
     frozenInitiativePenalty: 0,
     directSunlightPerceptionPenalty: 0,
     tightSpaceStealthPenalty: 0,
     relentlessEnduranceUsesPerLongRest: 0,
     shortRestBonusHpPerLevel: 0,
     outOfCombatRegenHpPerMinute: 0,
+    outOfCombatRegenMaxHpPercent: 0,
     freeDisengage: false,
     acBonusVsOpportunityAndRanged: 0,
     halveFallDamageAndLandOnFeet: false,
@@ -409,6 +445,7 @@ export const RACE_CATALOG: Readonly<Record<RaceId, RaceDefinition>> = {
     id: 'OCEANIC_ELF',
     category: 'ELF',
     abilityBonuses: { CON: 2, DEX: 1 },
+    extraFreeAttributeChoicesCount: 0,
     optionalAbilityChoicePool: [],
     freeSkillProficiencyChoices: 0,
     bonusSkillProficiencies: ['ATHLETICS'],
@@ -416,6 +453,7 @@ export const RACE_CATALOG: Readonly<Record<RaceId, RaceDefinition>> = {
     visionOverride: 'MARINE_DARKVISION',
     resistances: ['COLD'],
     carryCapacityBonus: 0,
+    ignoresHeavyArmorLoadPenalty: false,
     hpPerLevelBonus: 0,
     naturalBaseAc: null,
     naturalWeaponOverride: null,
@@ -425,6 +463,7 @@ export const RACE_CATALOG: Readonly<Record<RaceId, RaceDefinition>> = {
     diseaseSaveBonus: 0,
     poisonSaveBonus: 0,
     fearSaveBonus: 0,
+    climateAndExhaustionSaveBonus: 2,
     magicMentalSaveAdvantage: false,
     initiativeBonus: 0,
     frozenInitiativePenalty: 0,
@@ -433,6 +472,7 @@ export const RACE_CATALOG: Readonly<Record<RaceId, RaceDefinition>> = {
     relentlessEnduranceUsesPerLongRest: 0,
     shortRestBonusHpPerLevel: 0,
     outOfCombatRegenHpPerMinute: 0,
+    outOfCombatRegenMaxHpPercent: 0,
     freeDisengage: false,
     acBonusVsOpportunityAndRanged: 0,
     halveFallDamageAndLandOnFeet: false,
@@ -447,11 +487,12 @@ export const RACE_CATALOG: Readonly<Record<RaceId, RaceDefinition>> = {
     ],
   },
 
-  // 3. Orcus
+  // 3. Orcus (+3 total attribute budget)
   ORC: {
     id: 'ORC',
     category: 'ORCUS',
     abilityBonuses: { STR: 2, CON: 1 },
+    extraFreeAttributeChoicesCount: 0,
     optionalAbilityChoicePool: [],
     freeSkillProficiencyChoices: 0,
     bonusSkillProficiencies: ['INTIMIDATION'],
@@ -459,6 +500,7 @@ export const RACE_CATALOG: Readonly<Record<RaceId, RaceDefinition>> = {
     visionOverride: null,
     resistances: [],
     carryCapacityBonus: 3,
+    ignoresHeavyArmorLoadPenalty: false,
     hpPerLevelBonus: 0,
     naturalBaseAc: null,
     naturalWeaponOverride: null,
@@ -468,6 +510,7 @@ export const RACE_CATALOG: Readonly<Record<RaceId, RaceDefinition>> = {
     diseaseSaveBonus: 0,
     poisonSaveBonus: 0,
     fearSaveBonus: 0,
+    climateAndExhaustionSaveBonus: 0,
     magicMentalSaveAdvantage: false,
     initiativeBonus: 0,
     frozenInitiativePenalty: 0,
@@ -476,6 +519,7 @@ export const RACE_CATALOG: Readonly<Record<RaceId, RaceDefinition>> = {
     relentlessEnduranceUsesPerLongRest: 1,
     shortRestBonusHpPerLevel: 0,
     outOfCombatRegenHpPerMinute: 0,
+    outOfCombatRegenMaxHpPercent: 0,
     freeDisengage: false,
     acBonusVsOpportunityAndRanged: 0,
     halveFallDamageAndLandOnFeet: false,
@@ -490,6 +534,7 @@ export const RACE_CATALOG: Readonly<Record<RaceId, RaceDefinition>> = {
     id: 'TROLL',
     category: 'ORCUS',
     abilityBonuses: { CON: 2, DEX: 1 },
+    extraFreeAttributeChoicesCount: 0,
     optionalAbilityChoicePool: [],
     freeSkillProficiencyChoices: 0,
     bonusSkillProficiencies: ['PERCEPTION'],
@@ -497,6 +542,7 @@ export const RACE_CATALOG: Readonly<Record<RaceId, RaceDefinition>> = {
     visionOverride: null,
     resistances: [],
     carryCapacityBonus: 2,
+    ignoresHeavyArmorLoadPenalty: false,
     hpPerLevelBonus: 0,
     naturalBaseAc: null,
     naturalWeaponOverride: null,
@@ -506,6 +552,7 @@ export const RACE_CATALOG: Readonly<Record<RaceId, RaceDefinition>> = {
     diseaseSaveBonus: 0,
     poisonSaveBonus: 0,
     fearSaveBonus: 0,
+    climateAndExhaustionSaveBonus: 0,
     magicMentalSaveAdvantage: false,
     initiativeBonus: 1,
     frozenInitiativePenalty: 0,
@@ -514,6 +561,7 @@ export const RACE_CATALOG: Readonly<Record<RaceId, RaceDefinition>> = {
     relentlessEnduranceUsesPerLongRest: 0,
     shortRestBonusHpPerLevel: 1,
     outOfCombatRegenHpPerMinute: 1,
+    outOfCombatRegenMaxHpPercent: 50,
     freeDisengage: false,
     acBonusVsOpportunityAndRanged: 0,
     halveFallDamageAndLandOnFeet: false,
@@ -522,12 +570,13 @@ export const RACE_CATALOG: Readonly<Record<RaceId, RaceDefinition>> = {
     canHideInLightFoliage: false,
     forestTravelTimePermille: 1000,
     socialContextBonuses: {},
-    traitKeys: ['trait.race.troll.blood_regeneration', 'trait.race.troll.tribal_hunter'],
+    traitKeys: ['trait.race.troll.blood_regeneration_50', 'trait.race.troll.tribal_hunter'],
   },
   GOBLIN: {
     id: 'GOBLIN',
     category: 'ORCUS',
     abilityBonuses: { DEX: 2, INT: 1 },
+    extraFreeAttributeChoicesCount: 0,
     optionalAbilityChoicePool: [],
     freeSkillProficiencyChoices: 0,
     bonusSkillProficiencies: ['STEALTH'],
@@ -535,6 +584,7 @@ export const RACE_CATALOG: Readonly<Record<RaceId, RaceDefinition>> = {
     visionOverride: null,
     resistances: [],
     carryCapacityBonus: -1,
+    ignoresHeavyArmorLoadPenalty: false,
     hpPerLevelBonus: 0,
     naturalBaseAc: null,
     naturalWeaponOverride: null,
@@ -544,6 +594,7 @@ export const RACE_CATALOG: Readonly<Record<RaceId, RaceDefinition>> = {
     diseaseSaveBonus: 0,
     poisonSaveBonus: 0,
     fearSaveBonus: 0,
+    climateAndExhaustionSaveBonus: 0,
     magicMentalSaveAdvantage: false,
     initiativeBonus: 2,
     frozenInitiativePenalty: 0,
@@ -552,6 +603,7 @@ export const RACE_CATALOG: Readonly<Record<RaceId, RaceDefinition>> = {
     relentlessEnduranceUsesPerLongRest: 0,
     shortRestBonusHpPerLevel: 0,
     outOfCombatRegenHpPerMinute: 0,
+    outOfCombatRegenMaxHpPercent: 0,
     freeDisengage: true,
     acBonusVsOpportunityAndRanged: 1,
     halveFallDamageAndLandOnFeet: false,
@@ -563,11 +615,12 @@ export const RACE_CATALOG: Readonly<Record<RaceId, RaceDefinition>> = {
     traitKeys: ['trait.race.goblin.elusive_escape', 'trait.race.goblin.scavenger_ingenuity'],
   },
 
-  // 4. Feral
+  // 4. Feral (+3 total attribute budget)
   SAURIAN: {
     id: 'SAURIAN',
     category: 'FERAL',
     abilityBonuses: { CON: 2, STR: 1 },
+    extraFreeAttributeChoicesCount: 0,
     optionalAbilityChoicePool: [],
     freeSkillProficiencyChoices: 0,
     bonusSkillProficiencies: ['SURVIVAL'],
@@ -575,6 +628,7 @@ export const RACE_CATALOG: Readonly<Record<RaceId, RaceDefinition>> = {
     visionOverride: null,
     resistances: [],
     carryCapacityBonus: 2,
+    ignoresHeavyArmorLoadPenalty: false,
     hpPerLevelBonus: 0,
     naturalBaseAc: 13,
     naturalWeaponOverride: {
@@ -588,6 +642,7 @@ export const RACE_CATALOG: Readonly<Record<RaceId, RaceDefinition>> = {
     diseaseSaveBonus: 0,
     poisonSaveBonus: 0,
     fearSaveBonus: 2,
+    climateAndExhaustionSaveBonus: 0,
     magicMentalSaveAdvantage: false,
     initiativeBonus: 0,
     frozenInitiativePenalty: -1,
@@ -596,6 +651,7 @@ export const RACE_CATALOG: Readonly<Record<RaceId, RaceDefinition>> = {
     relentlessEnduranceUsesPerLongRest: 0,
     shortRestBonusHpPerLevel: 0,
     outOfCombatRegenHpPerMinute: 0,
+    outOfCombatRegenMaxHpPercent: 0,
     freeDisengage: false,
     acBonusVsOpportunityAndRanged: 0,
     halveFallDamageAndLandOnFeet: false,
@@ -610,6 +666,7 @@ export const RACE_CATALOG: Readonly<Record<RaceId, RaceDefinition>> = {
     id: 'RATOSH',
     category: 'FERAL',
     abilityBonuses: { DEX: 2, INT: 1 },
+    extraFreeAttributeChoicesCount: 0,
     optionalAbilityChoicePool: [],
     freeSkillProficiencyChoices: 0,
     bonusSkillProficiencies: ['SLEIGHT_OF_HAND'],
@@ -617,6 +674,7 @@ export const RACE_CATALOG: Readonly<Record<RaceId, RaceDefinition>> = {
     visionOverride: 'DARKVISION',
     resistances: ['POISON'],
     carryCapacityBonus: 0,
+    ignoresHeavyArmorLoadPenalty: false,
     hpPerLevelBonus: 0,
     naturalBaseAc: null,
     naturalWeaponOverride: null,
@@ -626,6 +684,7 @@ export const RACE_CATALOG: Readonly<Record<RaceId, RaceDefinition>> = {
     diseaseSaveBonus: 3,
     poisonSaveBonus: 2,
     fearSaveBonus: 0,
+    climateAndExhaustionSaveBonus: 0,
     magicMentalSaveAdvantage: false,
     initiativeBonus: 0,
     frozenInitiativePenalty: 0,
@@ -634,6 +693,7 @@ export const RACE_CATALOG: Readonly<Record<RaceId, RaceDefinition>> = {
     relentlessEnduranceUsesPerLongRest: 0,
     shortRestBonusHpPerLevel: 0,
     outOfCombatRegenHpPerMinute: 0,
+    outOfCombatRegenMaxHpPercent: 0,
     freeDisengage: false,
     acBonusVsOpportunityAndRanged: 0,
     halveFallDamageAndLandOnFeet: false,
@@ -648,6 +708,7 @@ export const RACE_CATALOG: Readonly<Record<RaceId, RaceDefinition>> = {
     id: 'GALIK',
     category: 'FERAL',
     abilityBonuses: { DEX: 2, CHA: 1 },
+    extraFreeAttributeChoicesCount: 0,
     optionalAbilityChoicePool: [],
     freeSkillProficiencyChoices: 0,
     bonusSkillProficiencies: ['ACROBATICS'],
@@ -655,6 +716,7 @@ export const RACE_CATALOG: Readonly<Record<RaceId, RaceDefinition>> = {
     visionOverride: null,
     resistances: [],
     carryCapacityBonus: 0,
+    ignoresHeavyArmorLoadPenalty: false,
     hpPerLevelBonus: 0,
     naturalBaseAc: null,
     naturalWeaponOverride: {
@@ -668,6 +730,7 @@ export const RACE_CATALOG: Readonly<Record<RaceId, RaceDefinition>> = {
     diseaseSaveBonus: 0,
     poisonSaveBonus: 0,
     fearSaveBonus: 0,
+    climateAndExhaustionSaveBonus: 0,
     magicMentalSaveAdvantage: false,
     initiativeBonus: 2,
     frozenInitiativePenalty: 0,
@@ -676,6 +739,7 @@ export const RACE_CATALOG: Readonly<Record<RaceId, RaceDefinition>> = {
     relentlessEnduranceUsesPerLongRest: 0,
     shortRestBonusHpPerLevel: 0,
     outOfCombatRegenHpPerMinute: 0,
+    outOfCombatRegenMaxHpPercent: 0,
     freeDisengage: false,
     acBonusVsOpportunityAndRanged: 0,
     halveFallDamageAndLandOnFeet: true,
@@ -698,4 +762,21 @@ export function getRaceDefinition(raceId: RaceId): RaceDefinition {
 
 export function listRacesByCategory(category: RaceCategoryId): readonly RaceDefinition[] {
   return Object.values(RACE_CATALOG).filter((race) => race.category === category);
+}
+
+/**
+ * Computes the total racial attribute point budget (category choices + subrace bonuses + subrace choice)
+ * for balance parity verification. Every race in the catalog equals +3.
+ */
+export function computeRaceAttributePointBudget(raceId: RaceId): number {
+  const race = RACE_CATALOG[raceId];
+  const cat = RACE_CATEGORY_CATALOG[race.category];
+  const fixedSum = Object.values(race.abilityBonuses).reduce((acc, v) => acc + (v ?? 0), 0);
+  const optionalPoolBonus = race.optionalAbilityChoicePool.length > 0 ? 1 : 0;
+  return (
+    cat.freeAttributeChoicesCount +
+    race.extraFreeAttributeChoicesCount +
+    fixedSum +
+    optionalPoolBonus
+  );
 }

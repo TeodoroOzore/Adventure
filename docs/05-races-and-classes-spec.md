@@ -1,80 +1,71 @@
-# Especificacion de Razas, Recursos Duales y Clases (Niveles 1 a 20)
+# Especificacion Auditada: Dano, Maestrias 5.5e, Razas (+3) y Clases (Niveles 1 a 20)
 
-Este documento recoge el diseno cerrado de las **4 categorias raciales (14 razas)**, el **sistema simetrico de 2 recursos por clase**, los **tipos de dano y competencias** y la **progresion mecanica de Nivel 1 a 20** de las **14 clases**.
-
----
-
-## 1. Tipos de Dano y Acciones Base
-
-- **Tipos de dano formalizados**:
-  - Fisicos: `SLASHING` (Cortante), `PIERCING` (Perforante), `BLUDGEONING` (Contundente).
-  - Elementales y misticos: `FIRE` (Fuego), `COLD` (Frio), `LIGHTNING` (Rayo), `POISON` (Veneno), `ACID` (Acido), `NECROTIC` (Necrotico), `RADIANT` (Radiante), `PSYCHIC` (Psiquico) y `ARCANE` (Arcano).
-- **Costo de acciones simples**: Atacar de forma basica, defenderse, desplazarse o realizar pruebas de habilidad consume **Tiempo** en el `WorldClock` (mas consumibles fisicos cuando la accion lo requiere, como encender una antorcha).
+Este documento registra el diseno nivelado y auditado de los **13 tipos de dano**, el **catalogo de armas y Maestrias de Armas de D&D 5.5e (SRD 5.2)**, las **4 categorias raciales (14 razas normalizadas en `+3`)** y las **14 clases de Nivel 1 a 20**.
 
 ---
 
-## 2. Distintivos Raciales (4 Categorias, 14 Razas)
+## 1. Los 13 Tipos de Dano, Categorias de Armas y Maestrias 5.5e
 
-### 2.1 Categoria `HUME`
-- **Rasgo comun de categoria**: Adaptabilidad a todo bioma y clima, **`+1` en dos atributos distintos a eleccion** (acumulable con los bonos de cada subraza) y **Voluntad Inquebrantable** (`+2` en tiradas de salvacion contra estados mentales).
-- **Humano (`HUMAN`)**: `+1` competencia de habilidad adicional a eleccion, **Aprendizaje Rapido** (`+2%` de experiencia adicional de todas las fuentes) y **Pragmatismo** (`+2` al negociar contratos en gremios y ciudades).
-- **Enano (`DWARF`)**: `CON +2, SAB +1`, **Resistencia a Veneno**, **Vision en la Oscuridad** y `+2` al comerciar.
-- **Goliat (`GOLIATH`)**: `FUE +1, CON +1`, **Complexion Colosal** (`+6` Carga maxima, `+1 PG/nivel`, Resistencia a Frio) y **Presencia Titanica** (`+2` Atletismo e Intimidacion fisica; `-2` Sigilo en espacios angostos).
-- **Gnomo (`GNOME`)**: `INT +2, DES +1` (`-1` Carga), **Astucia Gnomica** (Ventaja en salvaciones `INT/SAB/CAR` contra magia), **Vision en Penumbra** y **Mente Analitica** (`+2` investigar mecanismos, cerraduras y reliquias arcanas).
+### 1.1 Tipos de dano (13)
+- **Fisicos (3)**: `SLASHING` (Cortante), `PIERCING` (Perforante), `BLUDGEONING` (Contundente).
+- **Elementales y misticos (10)**: `FIRE` (Fuego), `COLD` (Frio), `LIGHTNING` (Rayo), `THUNDER` (Trueno), `POISON` (Veneno), `ACID` (Acido), `NECROTIC` (Necrotico), `RADIANT` (Radiante), `PSYCHIC` (Psiquico) y `ARCANE` (Arcano).
 
-### 2.2 Categoria `ELF` (Elfos)
-- **Rasgo comun de categoria**: **Trance Elfico** (`4h` equivalen a `8h` de descanso largo), **Vision en Penumbra** y **Linaje Feerico** (`+2` salvaciones contra encantamiento/control mental e inmunidad a sueno magico).
-- **Alto Elfo (`HIGH_ELF`)**: `INT +2`, `+1` a eleccion entre `SAB` o `CAR`, **Reserva Arcana** (`+10%` Mana maximo, min. `+1`), resistencia a dano Arcano/Psiquico y **Erudicion Milenaria** (`+2` Conocimiento Arcano e Historia, `+1` diplomacia formal).
-- **Elfo Oscuro (`DARK_ELF`)**: `DES +2, CAR +1`, **Vision en la Oscuridad Superior**, resistencia a dano Necrotico y Veneno (`-1` Percepcion visual bajo luz solar directa despejada) e **Intriga Umbria** (`+2` Sigilo y Engano).
-- **Elfo Silvano (`SYLVAN_ELF`)**: `DES +2, SAB +1`, **Paso Silvestre** (menor tiempo de viaje en bosques/espesura y ocultarse tras follaje o lluvia) y **Cazador del Bosque Antiguo** (`+2` Supervivencia y Percepcion en exteriores).
-- **Elfo Oceanico (`OCEANIC_ELF`)**: `CON +2, DES +1`, **Anfibio Abisal** (respiracion acuatica, nado libre y Resistencia a Frio), **Vision en Oscuridad Marina** y **Navegante de las Mareas** (`+2` Atletismo acuatico, orientacion costera y trato en puertos).
+### 1.2 Categorias y Propiedades de Armas
+- **Categorias de competencia (`WeaponCategory`)**: `SIMPLE_MELEE`, `SIMPLE_RANGED`, `MARTIAL_MELEE`, `MARTIAL_RANGED`, `ARCANE_FOCUS_STAFF` y `NATURAL`.
+- **Propiedades (`WeaponProperty`)**: `LIGHT`, `FINESSE`, `HEAVY`, `TWO_HANDED`, `VERSATILE`, `REACH`, `THROWN`, `RANGED`.
 
-### 2.3 Categoria `ORCUS`
-- **Rasgo comun de categoria**: **Sangre Indomita** (Vision en la Oscuridad, `+10%` Vigor maximo base min. `+1` e **Instinto Feroz**: `+2` en salvaciones contra Miedo/`Conmocionado` y `Sangrado`).
-- **Orco (`ORC`)**: `FUE +2, CON +1`, **Aguante Implacable** (`+3` Carga maxima y `1 vez por descanso largo` queda en `1 PG` en lugar de caer en `Agonia`) y **Ley del Mas Fuerte** (`+2` Intimidacion).
-- **Troll (`TROLL`)**: `CON +2, DES +1`, **Regeneracion Sanguinea** (`+2` Carga, recupera PG extra = `nivel + mod CON` en descansos cortos/trances y regenera `1 PG/minuto` fuera de combate salvo si esta `Quemado` o recibio Fuego/Acido reciente), soporte de Trance y **Cazador Tribal** (`+2` Percepcion y Supervivencia de rastreo, `+1` Iniciativa).
-- **Goblin (`GOBLIN`)**: `DES +2, INT +1` (`-1` Carga), **Escurridizo** (`+2` Iniciativa, sin penalizacion al huir/destrabarse y `+1 CA` contra ataques de oportunidad o proyectiles) e **Ingenio Carronero** (`+2` Sigilo, Juego de Manos, hallar botin oculto y mercado negro).
+### 1.3 Las 8 Maestrias de Armas de D&D 5.5e (`WeaponMasteryId`)
+1. **`CLEAVE` (Hendidura)**: Al impactar cuerpo a cuerpo, habilita un ataque adicional inmediato contra un segundo enemigo cercano (solo dado de arma).
+2. **`GRAZE` (Roce)**: Si el ataque falla (excepto `1` natural), inflige dano garantizado igual al modificador de atributo de ataque.
+3. **`NICK` (Muesca)**: Integra el ataque adicional de arma secundaria ligera dentro de la misma accion principal (`1/ronda`).
+4. **`PUSH` (Empujon)**: Desplaza hacia atras al objetivo impactado rompiendo trabazon cuerpo a cuerpo.
+5. **`SAP` (Socavar)**: El objetivo impactado sufre **Desventaja** en su siguiente tirada de ataque.
+6. **`SLOW` (Ralentizar)**: Penaliza la movilidad, huida y persecucion del objetivo impactado.
+7. **`TOPPLE` (Derribo)**: Exige salvacion de `CON` (`CD = 8 + mod ataque + competencia`); si falla, aplica la condicion fisica **`PRONE` (Derribado)**.
+8. **`VEX` (Hostigar)**: Otorga **Ventaja** en tu siguiente tirada de ataque contra ese mismo objetivo.
 
-### 2.4 Categoria `FERAL`
-- **Rasgo comun de categoria**: **Instinto Primigenio y Armas Naturales** (Vision en Penumbra, `+2` en Percepcion contra emboscadas u objetivos ocultos y ataques desarmados naturales competentes de `1d6` fisico con `FUE` o `DES`).
-- **Saurio (`SAURIAN`)**: `CON +2, FUE +1`, **Piel Escamosa y Sangre Fria** (`CA natural 13 + DES` sin armadura/con ropa, `+2` Carga, Mordida `1d6 + FUE` perforante, aguanta respiracion `15 min`, `+2` contra Miedo; `-1` Iniciativa si esta `Congelado`) y **Depredador de Pantano** (`+2` Supervivencia y Naturaleza).
-- **Ratosh (`RATOSH`)**: `DES +2, INT +1`, **Resiliencia de Cloaca** (`+3` en salvaciones contra Enfermedades, Resistencia a Veneno y Vision en la Oscuridad) y **Sentido de Tuneles** (`+2` Juego de Manos, Sigilo urbano/subterraneo, detectar pasadizos/venenos y bajos fondos).
-- **Galik (`GALIK`)**: `DES +2, CAR +1`, **Reflejos Felinos y Garras** (`+2` Iniciativa, Garras `1d6 + DES` cortante fina, mitad de dano por caida y siempre cae de pie) y **Acechador Nocturno** (`+2` Acrobacias y Sigilo silencioso, `+1` Persuasion/Engano).
-
----
-
-## 3. Arquitectura Simetrica de 2 Recursos por Clase
-
-Toda clase posee exactamente **dos recursos**:
-1. **Clases Marciales (`Guerrero, Picaro, Monje, Barbaro`)**:
-   - Recurso primario: **`Vigor`** = `10 + (Nivel * 4) + (2 * mod CON)`. Recupera `+50%` en descanso corto (`1h`), `100%` en descanso largo (`8h`/trance `4h`) y `+mod CON (min. 1)` al cerrar un combate.
-   - Recurso secundario unico: `Adrenalina`, `Subterfugio`, `Ki` o `Furia`.
-2. **Clases Misticas (`Mago, Sacerdote, Hechicero, Brujo, Convocador, Druida`)**:
-   - Recurso primario: **`Mana`** = `10 + (Nivel * 5) + (2 * mod Atributo Magico)`. Recupera `+25% (min. Nivel)` en descanso corto (`1h`), `100%` en descanso largo (`8h`/trance `4h`). Los **Rituales (`1h`)** cuestan `50%` menos Mana fuera de combate.
-   - Recurso secundario unico: `Concentracion`, `Fe`, `Metamagia`, `Favor`, `Enlace` o `Esencia Salvaje`.
-3. **Clases Hibridas (`Paladin, Explorador, Chaman, Bardo`)**:
-   - Recurso primario: **`Vigor`** = `6 + (Nivel * 2) + mod CON`.
-   - Recurso secundario: **`Mana`** = `6 + (Nivel * 3) + mod Atributo Magico`.
+### 1.4 Distribucion de Maestrias por Clase y Dote
+- **Guerrero**: `3` (Niv 1) -> `4` (Niv 4) -> `5` (Niv 10) -> `6` (Niv 16) + **Maestro Tactico** en Niv 9 (sustituir la maestria de un golpe por `PUSH`, `SAP` o `SLOW`).
+- **Barbaro**: `2` (Niv 1) -> `3` (Niv 4) -> `4` (Niv 10).
+- **Picaro**: `2` (Niv 1) -> `3` (Niv 10).
+- **Monje, Paladin y Explorador**: `2` fijas desde Niv 1.
+- **Chaman y Bardo**: `1` (Niv 1) -> `2` (Niv 5).
+- **Brujo (`PATRON_BLADE_PACT`)**: `1` maestria en su arma de pacto.
+- **Dote `WEAPON_MASTER` (Maestro de Armas)**: `+1 FUE` y `+1` ranura de Maestria de Arma para cualquier clase competente con el arma elegida.
 
 ---
 
-## 4. Sintesis de las 14 Clases (Niveles 1 a 20)
+## 2. Las 14 Razas Auditadas (Presupuesto Universal Exacto de `+3` Atributos)
 
-- **Progresion comun**: Curva de XP `1..20`; eleccion de **Mejora de Atributo (`+2` o `+1/+1`) o Dote** en niveles `4, 8, 12, 16 y 19`; Trucos a voluntad (`0 Mana`, escalan en `5, 11, 17`); Conjuros de Rango `I..V` en Misticos (`1, 5, 9, 13, 17`) y Rango `I..III` en Hibridos (`2, 7, 13`).
-- **Marciales**:
-  1. **Guerrero (`Vigor + Adrenalina`)**: Acumula `Adrenalina` en combate al impactar/recibir dano/critico para *Oleada de Accion*, *Indomito*, *Ejecucion* y purgar paralisis/miedo. Escala hasta `4` ataques, critico `19-20` y regeneracion bajo 50% PG en Nivel 20.
-  2. **Picaro (`Vigor + Subterfugio`)**: Recarga `Subterfugio` en descanso corto y al impactar con Ventaja o esquivar ataques; habilita *Finta Sucia* (*Ataque Furtivo* `1d6..10d6`), toxinas y humo, con *Pericia*, *Evasion*, *Talento Fiable* (min. `10` en dado `2..9`) y *Golpe Maestro*.
-  3. **Monje (`Vigor + Ki`)**: Recarga `Ki` en `1h`/trance y convierte `Vigor -> Ki` meditando `1 ronda (6s)`. Escala Artes Marciales `1d4..1d12`, *Golpe Paralizante*, *Alma de Diamante* (6 salvaciones) y tope `22` en `DES/SAB`.
-  4. **Barbaro (`Vigor + Furia`)**: Acumula `Furia` (`0..10`) al herir, ser herido o bajar del 50% PG; con `>= 3` activa *Estado de Furia* (`50%` resistencia fisica, bono de dano, ventaja `FUE`), *Critico Brutal*, *Furia Implacable* y tope `24` en `FUE/CON`.
-- **Misticas**:
-  5. **Mago (`Mana + Concentracion`)**: Carga `Concentracion` lanzando trucos o analizando enemigos y la gasta al lanzar hechizos nivelados para reducir su costo de Mana o elevar su CD puntual; *Grimorio*, *Contrahechizo*, *Resistencia Arcana* y tope `22` en `INT`.
-  6. **Sacerdote (`Mana + Fe`)**: Acumula `Fe` con oracion y actos acordes a su dogma gris para *Canalizar Dogma*, purgar enfermedades/estados, levantar aliados en `Agonia`, *Custodia Vital* e *Intervencion* garantizada en Nivel 20.
-  7. **Hechicero (`Mana + Metamagia`)**: Usa `Metamagia` para moldear temporalmente sus conjuros al lanzarlos (aumentar dano, cambiar numero de objetivos, aplicar estados alterados al enemigo u otorgar beneficios propios), con resistencia e inmunidad elemental de linaje.
-  8. **Brujo (`Mana + Favor`)**: Elige Patrono a Nivel 1; gana `Favor` mediante comunion, rituales y cumpliendo condiciones contractuales (perdiendo `Favor` si incumple), gastandolo en sostener invocaciones, potenciar *Descarga Sobrenatural* y mantener maldiciones.
-  9. **Convocador (`Mana + Enlace`)**: Cada criatura convocada reserva `Enlace` proporcional a su poder (pudiendo mantenerse permanente); comandar habilidades definitivas consume `Enlace`, y liberar o cerrar definitivas libera el `Enlace` para nuevas convocaciones (`1..3` entidades).
-  10. **Druida (`Mana + Esencia Salvaje`)**: Recarga `Esencia Salvaje` lanzando trucos/hechizos y descansando; la gasta en transformaciones de *Forma Salvaje* y facultades naturales, pudiendo gastar y recargar incluso estando ya transformado en niveles superiores.
-- **Hibridas (`Vigor + Mana`)**:
-  11. **Paladin**: Elige Juramento gris a Nivel 1; fusiona recursos en *Castigo Juramentado*, *Imposicion de Manos*, *Ataque Extra*, *Aura de Presencia* (`+CAR` a salvaciones) y *Campeon del Juramento*.
-  12. **Explorador**: Usa Mana en *Marca del Cazador* y magia de ruta para potenciar disparos/ataques de Vigor (`+1d6..+1d10`, ignorar cobertura) y optimizar viajes/forrajeo, con especializacion de cazador y *Azote de la Frontera*.
-  13. **Chaman**: Combina combate tribal y *Totems* fisicos de Vigor con augurios/magia elemental de Mana, *Armas Imbuidas* (`Fuego/Frio/Rayo/Viento`), *Trance 4h*, *Vinculo Ancestral* y hasta `4` Totems simultaneos en Nivel 20.
-  14. **Bardo**: Entrelaza esgrima/evasion (*Floreos* de Vigor) con magia de palabra/psiquica, *Inspiracion* (`d6..d12`), *Polifacetico* (`+mitad` competencia universal), *Pericia*, *Secretos Magicos* y *Voz del Destino*.
+Todas las razas otorgan exactamente **`+3` puntos totales de atributo** (sin superar `+2` en un mismo atributo inicial) y al menos `1` competencia de habilidad:
+
+### 2.1 Categoria `HUME` (`+1/+1` en 2 atributos distintos + `Voluntad Inquebrantable` `+2` salv. mental)
+- **Humano (`HUMAN`)**: `+1` tercer atributo distinto (`+1/+1/+1`), `+1` competencia de habilidad libre, **Aprendizaje Rapido (`+10% XP`)** y **Pragmatismo** (`+2` negociar contratos).
+- **Enano (`DWARF`)**: `CON +1` (`+3` total con Hume), competencia en `Historia`, **Maestria en Armadura Pesada** (`-2` puntos de Carga en armadura pesada equipada), **Resistencia a Veneno**, **Vision en la Oscuridad** y `+2` comerciar.
+- **Goliat (`GOLIATH`)**: `FUE +1` (`+3` total con Hume), competencia en `Atletismo`, **Complexion Colosal** (`+6` Carga, `+1 PG/nivel`, Resistencia a Frio) y **Presencia Titanica** (`+2` Atletismo/Intimidacion; `-2` Sigilo angosto).
+- **Gnomo (`GNOME`)**: `INT +1` (`+3` total con Hume), competencia en `Investigacion`, `-1` Carga, **Astucia Gnomica** (Ventaja `INT/SAB/CAR` contra magia), **Vision en Penumbra** y **Mente Analitica** (`+2` Investigacion).
+
+### 2.2 Categoria `ELF` (Trance `4h`, Vision en Penumbra, `+2` contra encantamiento e inmunidad a sueno magico)
+- **Alto Elfo**: `INT +2, SAB o CAR +1`, competencia `Arcanos`, `+10% Mana`, resistencia `Arcano/Psiquico`, `+2` Arcanos/Historia y `+1` diplomacia formal.
+- **Elfo Oscuro**: `DES +2, CAR +1`, competencia `Sigilo`, Vision en la Oscuridad Superior, resistencia `Necrotico/Veneno` (`-1` Percepcion bajo sol directo) y `+2` Sigilo/Engano.
+- **Elfo Silvano**: `DES +2, SAB +1`, competencia `Supervivencia`, **`+1` Iniciativa**, `-20%` tiempo en bosques, ocultarse en follaje y `+2` Supervivencia/Percepcion.
+- **Elfo Oceanico**: `CON +2, DES +1`, competencia `Atletismo`, Anfibio, Vision Marina, Resistencia a Frio, **`+2` contra Agotamiento/clima** y `+2` Atletismo/puertos.
+
+### 2.3 Categoria `ORCUS` (Vision en la Oscuridad, `+10% Vigor` y `+2` contra Miedo/Sangrado)
+- **Orco**: `FUE +2, CON +1`, competencia `Intimidacion`, `+3` Carga, **Aguante Implacable** (`1/descanso largo` queda a `1 PG` en lugar de `Agonia`) y `+2` Intimidacion.
+- **Troll**: `CON +2, DES +1`, competencia `Percepcion`, `+2` Carga, Trance, `+1` Iniciativa, **Regeneracion Sanguinea** (`+PG` en descanso corto y `1 PG/minuto` fuera de combate **hasta el `50%` de sus PG maximos**, pausada por `Quemado` o Fuego/Acido) y `+2` Percepcion/Supervivencia.
+- **Goblin**: `DES +2, INT +1`, competencia `Sigilo`, `-1` Carga, `+2` Iniciativa, destrabarse libre, `+1 CA` vs oportunidad/proyectiles y `+2` Sigilo/Juego de Manos/mercado negro.
+
+### 2.4 Categoria `FERAL` (Vision en Penumbra, `+2` anti-emboscadas y Armas Naturales `1d6`)
+- **Saurio**: `CON +2, FUE +1`, competencia `Supervivencia`, `CA 13 + DES`, `+2` Carga, Mordida `1d6` perforante, `15 min` bajo agua, `+2` contra Miedo (`-1` Iniciativa si `Congelado`) y `+2` Supervivencia/Naturaleza.
+- **Ratosh**: `DES +2, INT +1`, competencia `Juego de Manos`, Vision en la Oscuridad, `+3` contra Enfermedades, Resistencia a Veneno y `+2` Juego de Manos/Sigilo/tuneles.
+- **Galik**: `DES +2, CAR +1`, competencia `Acrobacias`, `+2` Iniciativa, Garras `1d6` cortante fina, mitad de dano por caida y `+2` Acrobacias/Sigilo, `+1` Persuasion/Engano.
+
+---
+
+## 3. Las 14 Clases Auditadas (Minimo 3 Habilidades, Competencias y Recursos Duales)
+
+Todas las clases cuentan con al menos **3 competencias de habilidad** (`4` + `2..4` Pericias en Picaro y Bardo; `3` + `1` Pericia en Explorador), competencias granulares de armas/armaduras y funciones activas ejecutables para sus **2 recursos** de Nivel 1 a 20:
+- **Marciales (`Vigor + Unico`)**: Guerrero (`Adrenalina`), Picaro (`Subterfugio`), Monje (`Ki`) y Barbaro (`Furia`).
+- **Misticas (`Mana + Unico`)**: Mago (`Concentracion`), Sacerdote (`Fe`), Hechicero (`Metamagia`), Brujo (`Favor`), Convocador (`Enlace`) y Druida (`Esencia Salvaje`, con *Aspecto Menor* desde Nivel 1 y *Forma Salvaje* completa desde Nivel 3).
+- **Hibridas (`Vigor + Mana`)**: Paladin (*Castigo Juramentado* y *Aura*), Explorador (*Marca del Cazador* `d6..d10`), Chaman (*Armas Imbuidas* incluyendo `Trueno` y *Totems* `1..4`) y Bardo (*Inspiracion* `d6..d12`, *Floreos* y *Polifacetico*).

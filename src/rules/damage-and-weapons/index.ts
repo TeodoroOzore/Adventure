@@ -1,4 +1,10 @@
-import type { DamageType, InventoryItem, WeaponProficiencyGroup } from '../../core/index.js';
+import type {
+  DamageType,
+  InventoryItem,
+  RollOutcome,
+  WeaponCategory,
+  WeaponMasteryId,
+} from '../../core/index.js';
 
 export interface DamageMitigationProfile {
   readonly immunities: readonly DamageType[];
@@ -11,6 +17,38 @@ export interface ResolvedDamageResult {
   readonly effectiveDamage: number;
   readonly damageType: DamageType;
   readonly modifierApplied: 'IMMUNE' | 'RESISTANT' | 'VULNERABLE' | 'NORMAL';
+}
+
+export interface ClassWeaponProficiencyRule {
+  readonly categories: readonly WeaponCategory[];
+  readonly allowsMartialFinesseOrLight: boolean;
+  readonly specificTemplateIds: readonly string[];
+}
+
+export const TACTICAL_MASTER_ALTERNATIVES = ['PUSH', 'SAP', 'SLOW'] as const;
+export type TacticalMasterOverride = (typeof TACTICAL_MASTER_ALTERNATIVES)[number];
+
+export interface WeaponMasteryResolutionInput {
+  readonly weapon: InventoryItem;
+  readonly attackOutcome: RollOutcome;
+  readonly attackAbilityModifier: number;
+  readonly proficiencyBonus: number;
+  readonly targetActorId: string;
+  readonly attackerHasMasteredWeapon: boolean;
+  readonly attackerHasTacticalMaster?: boolean;
+  readonly tacticalMasterOverride?: TacticalMasterOverride | null;
+}
+
+export interface WeaponMasteryResolutionResult {
+  readonly masteryTriggered: WeaponMasteryId | null;
+  readonly grazeDamageOnMiss: number;
+  readonly grantsCleaveSecondaryAttack: boolean;
+  readonly grantsNickFreeLightAttack: boolean;
+  readonly pushedTargetBack: boolean;
+  readonly appliesSapDisadvantageToTarget: boolean;
+  readonly appliesSlowPenaltyToTarget: boolean;
+  readonly toppleSaveDcCon: number | null;
+  readonly grantsVexAdvantageAgainstTargetId: string | null;
 }
 
 /**
@@ -61,19 +99,127 @@ export function resolveDamageMitigation(
   return { rawDamage, effectiveDamage: rawDamage, damageType, modifierApplied: 'NORMAL' };
 }
 
-export function isWeaponProficient(
+export function isWeaponProficientForClass(
   item: InventoryItem,
-  allowedGroups: readonly WeaponProficiencyGroup[],
+  rule: ClassWeaponProficiencyRule,
 ): boolean {
   if (item.category !== 'WEAPON') {
     return true;
   }
-  const group = item.weaponProficiencyGroup ?? (item.isFinesseWeapon ? 'FINESSE' : 'SIMPLE');
-  if (allowedGroups.includes(group)) {
+  if (rule.specificTemplateIds.includes(item.templateId)) {
     return true;
   }
-  if (item.isFinesseWeapon && allowedGroups.includes('FINESSE')) {
+  const category = item.weaponCategory ?? 'SIMPLE_MELEE';
+  if (rule.categories.includes(category)) {
     return true;
+  }
+  if (rule.allowsMartialFinesseOrLight && category === 'MARTIAL_MELEE') {
+    const props = item.weaponProperties ?? [];
+    if (item.isFinesseWeapon || props.includes('FINESSE') || props.includes('LIGHT')) {
+      return true;
+    }
   }
   return false;
+}
+
+/**
+ * Resolves D&D 5.5e (SRD 5.2) Weapon Mastery tactical effects:
+ * Cleave, Graze, Nick, Push, Sap, Slow, Topple, and Vex.
+ * Respects the universal project rule that Natural 1 (CRITICAL_FAILURE) never triggers Graze.
+ */
+export function resolveWeaponMasteryEffect(
+  input: WeaponMasteryResolutionInput,
+): WeaponMasteryResolutionResult {
+  const emptyResult: WeaponMasteryResolutionResult = {
+    masteryTriggered: null,
+    grazeDamageOnMiss: 0,
+    grantsCleaveSecondaryAttack: false,
+    grantsNickFreeLightAttack: false,
+    pushedTargetBack: false,
+    appliesSapDisadvantageToTarget: false,
+    appliesSlowPenaltyToTarget: false,
+    toppleSaveDcCon: null,
+    grantsVexAdvantageAgainstTargetId: null,
+  };
+
+  if (!input.attackerHasMasteredWeapon || input.weapon.category !== 'WEAPON') {
+    return emptyResult;
+  }
+
+  const baseMastery = input.weapon.weaponMastery ?? null;
+  if (baseMastery === null) {
+    return emptyResult;
+  }
+
+  const activeMastery: WeaponMasteryId =
+    input.attackerHasTacticalMaster === true &&
+    input.tacticalMasterOverride !== undefined &&
+    input.tacticalMasterOverride !== null
+      ? input.tacticalMasterOverride
+      : baseMastery;
+
+  const isHit = input.attackOutcome === 'SUCCESS' || input.attackOutcome === 'CRITICAL_SUCCESS';
+
+  if (!isHit) {
+    // GRAZE triggers on non-critical misses when attackAbilityModifier > 0
+    if (
+      activeMastery === 'GRAZE' &&
+      input.attackOutcome === 'FAILURE' &&
+      input.attackAbilityModifier > 0
+    ) {
+      return {
+        ...emptyResult,
+        masteryTriggered: 'GRAZE',
+        grazeDamageOnMiss: input.attackAbilityModifier,
+      };
+    }
+    return emptyResult;
+  }
+
+  switch (activeMastery) {
+    case 'CLEAVE':
+      return {
+        ...emptyResult,
+        masteryTriggered: 'CLEAVE',
+        grantsCleaveSecondaryAttack: true,
+      };
+    case 'NICK':
+      return {
+        ...emptyResult,
+        masteryTriggered: 'NICK',
+        grantsNickFreeLightAttack: true,
+      };
+    case 'PUSH':
+      return {
+        ...emptyResult,
+        masteryTriggered: 'PUSH',
+        pushedTargetBack: true,
+      };
+    case 'SAP':
+      return {
+        ...emptyResult,
+        masteryTriggered: 'SAP',
+        appliesSapDisadvantageToTarget: true,
+      };
+    case 'SLOW':
+      return {
+        ...emptyResult,
+        masteryTriggered: 'SLOW',
+        appliesSlowPenaltyToTarget: true,
+      };
+    case 'TOPPLE':
+      return {
+        ...emptyResult,
+        masteryTriggered: 'TOPPLE',
+        toppleSaveDcCon: 8 + input.attackAbilityModifier + input.proficiencyBonus,
+      };
+    case 'VEX':
+      return {
+        ...emptyResult,
+        masteryTriggered: 'VEX',
+        grantsVexAdvantageAgainstTargetId: input.targetActorId,
+      };
+    case 'GRAZE':
+      return emptyResult;
+  }
 }

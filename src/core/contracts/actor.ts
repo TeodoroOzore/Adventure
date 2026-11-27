@@ -1,7 +1,7 @@
 /**
  * Pure domain contracts for Actors (protagonist, companions/summons, NPCs),
- * racial categories, classes, dual resources, damage types, weapons, skills,
- * inventory load, conditions, progression (1..20), and death saves.
+ * racial categories, classes, dual resources, 13 damage types, 5.5e weapon masteries,
+ * weapon categories/properties, skills, inventory load, conditions, and death saves.
  */
 
 export const ABILITY_IDS = ['STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA'] as const;
@@ -41,6 +41,7 @@ export const DAMAGE_TYPES = [
   'FIRE',
   'COLD',
   'LIGHTNING',
+  'THUNDER',
   'POISON',
   'ACID',
   'NECROTIC',
@@ -56,16 +57,39 @@ export const PHYSICAL_DAMAGE_TYPES: readonly DamageType[] = [
   'BLUDGEONING',
 ] as const;
 
-export const WEAPON_PROFICIENCY_GROUPS = [
-  'SIMPLE',
-  'MARTIAL',
-  'FINESSE',
-  'HEAVY',
-  'RANGED',
-  'STAFF_AND_FOCUS',
+export const WEAPON_CATEGORIES = [
+  'SIMPLE_MELEE',
+  'SIMPLE_RANGED',
+  'MARTIAL_MELEE',
+  'MARTIAL_RANGED',
+  'ARCANE_FOCUS_STAFF',
   'NATURAL',
 ] as const;
-export type WeaponProficiencyGroup = (typeof WEAPON_PROFICIENCY_GROUPS)[number];
+export type WeaponCategory = (typeof WEAPON_CATEGORIES)[number];
+
+export const WEAPON_PROPERTIES = [
+  'LIGHT',
+  'FINESSE',
+  'HEAVY',
+  'TWO_HANDED',
+  'VERSATILE',
+  'REACH',
+  'THROWN',
+  'RANGED',
+] as const;
+export type WeaponProperty = (typeof WEAPON_PROPERTIES)[number];
+
+export const WEAPON_MASTERIES = [
+  'CLEAVE',
+  'GRAZE',
+  'NICK',
+  'PUSH',
+  'SAP',
+  'SLOW',
+  'TOPPLE',
+  'VEX',
+] as const;
+export type WeaponMasteryId = (typeof WEAPON_MASTERIES)[number];
 
 export const VISION_MODES = [
   'NORMAL',
@@ -227,10 +251,13 @@ export interface InventoryItem {
   readonly armorClassBase: number | null;
   readonly armorWeightClass: ArmorWeightClass | null;
   readonly shieldAcBonus: number;
+  readonly weaponCategory?: WeaponCategory | null;
+  readonly weaponProperties?: readonly WeaponProperty[];
+  readonly weaponMastery?: WeaponMasteryId | null;
   readonly weaponDamageSides: 4 | 6 | 8 | 10 | 12 | null;
   readonly weaponDamageCount: number;
+  readonly weaponVersatileDamageSides?: 6 | 8 | 10 | 12 | null;
   readonly weaponDamageType?: DamageType | null;
-  readonly weaponProficiencyGroup?: WeaponProficiencyGroup | null;
   readonly isFinesseWeapon: boolean;
 }
 
@@ -257,6 +284,8 @@ export interface ActorActiveClassStates {
   readonly activeTotemIds: readonly string[];
   readonly imbuedElement: DamageType | null;
   readonly suppressedRegenUntilSecond: number | null;
+  readonly vexAdvantageTargetId: string | null;
+  readonly sappedNextAttackDisadvantage: boolean;
 }
 
 export interface ActorState {
@@ -276,6 +305,7 @@ export interface ActorState {
   readonly skillProficiencies: readonly SkillId[];
   readonly skillExpertise: readonly SkillId[];
   readonly savingThrowProficiencies: readonly AbilityId[];
+  readonly weaponMasteries: readonly string[];
   readonly feats: readonly string[];
   readonly classResources: DualClassResources;
   readonly racialTraitUses: Readonly<Record<string, number>>;

@@ -47,12 +47,23 @@ export interface FeatDefinition {
   readonly abilityBonus?: Partial<Record<AbilityId, number>>;
   readonly hpPerLevelBonus: number;
   readonly initiativeBonus: number;
+  readonly bonusWeaponMasteries?: number;
   readonly bonusSkillProficiency?: SkillId;
   readonly grantsConcentrationAdvantage: boolean;
   readonly effectKey: string;
 }
 
 export const FEAT_CATALOG: Readonly<Record<string, FeatDefinition>> = {
+  WEAPON_MASTER: {
+    id: 'WEAPON_MASTER',
+    nameKey: 'feat.weapon_master',
+    abilityBonus: { STR: 1 },
+    hpPerLevelBonus: 0,
+    initiativeBonus: 0,
+    bonusWeaponMasteries: 1,
+    grantsConcentrationAdvantage: false,
+    effectKey: 'feat.effect.mastery_training',
+  },
   GREAT_WEAPON_MASTER: {
     id: 'GREAT_WEAPON_MASTER',
     nameKey: 'feat.great_weapon_master',

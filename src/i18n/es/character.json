@@ -34,12 +34,23 @@
     "FIRE": "Fuego",
     "COLD": "Frío",
     "LIGHTNING": "Rayo",
+    "THUNDER": "Trueno",
     "POISON": "Veneno",
     "ACID": "Ácido",
     "NECROTIC": "Necrótico",
     "RADIANT": "Radiante",
     "PSYCHIC": "Psíquico",
     "ARCANE": "Arcano"
+  },
+  "weaponMasteries": {
+    "CLEAVE": "Hendidura",
+    "GRAZE": "Roce",
+    "NICK": "Muesca",
+    "PUSH": "Empujón",
+    "SAP": "Socavar",
+    "SLOW": "Ralentizar",
+    "TOPPLE": "Derribo",
+    "VEX": "Hostigar"
   },
   "classResources": {
     "VIGOR": "Vigor",
@@ -107,6 +118,7 @@
     "NON_PROFICIENT_ARMOR": "Armadura Inadecuada",
     "POISONED": "Envenenado",
     "BLEEDING": "Sangrado",
+    "PRONE": "Derribado",
     "FROZEN": "Congelado",
     "PARALYZED": "Paralizado",
     "BURNED": "Quemado",

@@ -5,8 +5,8 @@ import type {
   ClassId,
   ClassResourceId,
   SkillId,
-  WeaponProficiencyGroup,
 } from '../../core/index.js';
+import type { ClassWeaponProficiencyRule } from '../damage-and-weapons/index.js';
 import type { SpellRank } from '../progression/index.js';
 
 export type UnarmoredDefenseFormula = 'STANDARD_DEX' | 'BARBARIAN_DEX_CON' | 'MONK_DEX_WIS';
@@ -16,6 +16,8 @@ export interface ClassProgressionSnapshot {
   readonly level: number;
   readonly attacksPerAction: 1 | 2 | 3 | 4;
   readonly criticalHitMinNaturalRoll: 19 | 20;
+  readonly weaponMasterySlots: number;
+  readonly hasTacticalMaster: boolean;
   readonly maxSpellRank: SpellRank;
   readonly sneakAttackDiceCount: number;
   readonly martialArtsDieSides: 4 | 6 | 8 | 10 | 12 | null;
@@ -44,7 +46,8 @@ export interface ClassDefinition {
   readonly savingThrowProficiencies: readonly [AbilityId, AbilityId];
   readonly defaultSkillProficiencies: readonly SkillId[];
   readonly initialExpertiseCount: number;
-  readonly weaponProficiencies: readonly WeaponProficiencyGroup[];
+  readonly weaponProficiencyRule: ClassWeaponProficiencyRule;
+  readonly defaultWeaponMasteryTemplates: readonly string[];
   readonly armorProficiencies: readonly ArmorWeightClass[];
   readonly preferredArmorClass: ArmorWeightClass;
   readonly shieldProficiency: boolean;
@@ -65,9 +68,21 @@ export const CLASS_CATALOG: Readonly<Record<ClassId, ClassDefinition>> = {
     primaryResourceId: 'VIGOR',
     secondaryResourceId: 'ADRENALINE',
     savingThrowProficiencies: ['STR', 'CON'],
-    defaultSkillProficiencies: ['ATHLETICS', 'INTIMIDATION'],
+    defaultSkillProficiencies: ['ATHLETICS', 'INTIMIDATION', 'PERCEPTION'],
     initialExpertiseCount: 0,
-    weaponProficiencies: ['SIMPLE', 'MARTIAL', 'FINESSE', 'HEAVY', 'RANGED'],
+    weaponProficiencyRule: {
+      categories: ['SIMPLE_MELEE', 'SIMPLE_RANGED', 'MARTIAL_MELEE', 'MARTIAL_RANGED', 'NATURAL'],
+      allowsMartialFinesseOrLight: true,
+      specificTemplateIds: [],
+    },
+    defaultWeaponMasteryTemplates: [
+      'LONGSWORD',
+      'GREATSWORD',
+      'LONGBOW',
+      'BATTLEAXE',
+      'HALBERD',
+      'WARHAMMER',
+    ],
     armorProficiencies: ['CLOTHING', 'LIGHT', 'MEDIUM', 'HEAVY'],
     preferredArmorClass: 'HEAVY',
     shieldProficiency: true,
@@ -81,12 +96,15 @@ export const CLASS_CATALOG: Readonly<Record<ClassId, ClassDefinition>> = {
     supportsRitualCasting: false,
     supportsSpiritTrance: false,
     milestoneFeaturesByLevel: {
-      1: ['warrior.fighting_style', 'warrior.second_wind', 'warrior.maneuvers_tier_1'],
+      1: ['warrior.fighting_style', 'warrior.weapon_mastery_3', 'warrior.second_wind'],
       3: ['warrior.tactical_analysis', 'warrior.action_surge'],
+      4: ['warrior.weapon_mastery_4'],
       5: ['warrior.extra_attack_2', 'warrior.maneuvers_tier_2'],
-      9: ['warrior.indomitable_save'],
+      9: ['warrior.indomitable_save', 'warrior.tactical_master'],
+      10: ['warrior.weapon_mastery_5'],
       11: ['warrior.extra_attack_3', 'warrior.maneuvers_tier_3'],
       15: ['warrior.superior_critical_19', 'warrior.veteran_poise'],
+      16: ['warrior.weapon_mastery_6'],
       17: ['warrior.maneuvers_tier_4', 'warrior.relentless_surge'],
       20: ['warrior.capstone_warlord_4_attacks'],
     },
@@ -102,7 +120,12 @@ export const CLASS_CATALOG: Readonly<Record<ClassId, ClassDefinition>> = {
     savingThrowProficiencies: ['DEX', 'INT'],
     defaultSkillProficiencies: ['STEALTH', 'INVESTIGATION', 'SLEIGHT_OF_HAND', 'DECEPTION'],
     initialExpertiseCount: 2,
-    weaponProficiencies: ['SIMPLE', 'FINESSE', 'RANGED'],
+    weaponProficiencyRule: {
+      categories: ['SIMPLE_MELEE', 'SIMPLE_RANGED'],
+      allowsMartialFinesseOrLight: true,
+      specificTemplateIds: ['HAND_CROSSBOW'],
+    },
+    defaultWeaponMasteryTemplates: ['DAGGER', 'RAPIER', 'SHORTBOW'],
     armorProficiencies: ['CLOTHING', 'LIGHT'],
     preferredArmorClass: 'LIGHT',
     shieldProficiency: false,
@@ -111,10 +134,11 @@ export const CLASS_CATALOG: Readonly<Record<ClassId, ClassDefinition>> = {
     supportsRitualCasting: false,
     supportsSpiritTrance: false,
     milestoneFeaturesByLevel: {
-      1: ['rogue.sneak_attack', 'rogue.expertise_1', 'rogue.dirty_feint'],
+      1: ['rogue.sneak_attack', 'rogue.weapon_mastery_2', 'rogue.expertise_1', 'rogue.dirty_feint'],
       3: ['rogue.swift_toxins', 'rogue.blinding_powder'],
       5: ['rogue.uncanny_dodge'],
       7: ['rogue.evasion', 'rogue.expertise_2'],
+      10: ['rogue.weapon_mastery_3'],
       11: ['rogue.reliable_talent'],
       15: ['rogue.slippery_mind_wis'],
       17: ['rogue.ambush_supremacy'],
@@ -130,9 +154,14 @@ export const CLASS_CATALOG: Readonly<Record<ClassId, ClassDefinition>> = {
     primaryResourceId: 'VIGOR',
     secondaryResourceId: 'KI',
     savingThrowProficiencies: ['STR', 'DEX'],
-    defaultSkillProficiencies: ['ACROBATICS', 'INSIGHT'],
+    defaultSkillProficiencies: ['ACROBATICS', 'INSIGHT', 'STEALTH'],
     initialExpertiseCount: 0,
-    weaponProficiencies: ['SIMPLE', 'FINESSE', 'STAFF_AND_FOCUS', 'NATURAL'],
+    weaponProficiencyRule: {
+      categories: ['SIMPLE_MELEE', 'SIMPLE_RANGED', 'ARCANE_FOCUS_STAFF', 'NATURAL'],
+      allowsMartialFinesseOrLight: true,
+      specificTemplateIds: [],
+    },
+    defaultWeaponMasteryTemplates: ['QUARTERSTAFF', 'SHORTSWORD'],
     armorProficiencies: ['CLOTHING'],
     preferredArmorClass: 'CLOTHING',
     shieldProficiency: false,
@@ -141,7 +170,12 @@ export const CLASS_CATALOG: Readonly<Record<ClassId, ClassDefinition>> = {
     supportsRitualCasting: false,
     supportsSpiritTrance: true,
     milestoneFeaturesByLevel: {
-      1: ['monk.martial_arts', 'monk.unarmored_discipline', 'monk.ki_meditation'],
+      1: [
+        'monk.martial_arts',
+        'monk.weapon_mastery_2',
+        'monk.unarmored_discipline',
+        'monk.ki_meditation',
+      ],
       3: ['monk.deflect_missiles', 'monk.step_of_the_wind'],
       5: ['monk.extra_attack_2', 'monk.stunning_paralyzing_strike'],
       7: ['monk.evasion', 'monk.stillness_of_mind'],
@@ -162,7 +196,12 @@ export const CLASS_CATALOG: Readonly<Record<ClassId, ClassDefinition>> = {
     savingThrowProficiencies: ['STR', 'CON'],
     defaultSkillProficiencies: ['ATHLETICS', 'SURVIVAL', 'INTIMIDATION'],
     initialExpertiseCount: 0,
-    weaponProficiencies: ['SIMPLE', 'MARTIAL', 'HEAVY', 'RANGED', 'NATURAL'],
+    weaponProficiencyRule: {
+      categories: ['SIMPLE_MELEE', 'SIMPLE_RANGED', 'MARTIAL_MELEE', 'MARTIAL_RANGED', 'NATURAL'],
+      allowsMartialFinesseOrLight: true,
+      specificTemplateIds: [],
+    },
+    defaultWeaponMasteryTemplates: ['GREATAXE', 'MAUL', 'HANDAXE', 'BATTLEAXE'],
     armorProficiencies: ['CLOTHING', 'LIGHT', 'MEDIUM'],
     preferredArmorClass: 'CLOTHING',
     shieldProficiency: true,
@@ -171,10 +210,13 @@ export const CLASS_CATALOG: Readonly<Record<ClassId, ClassDefinition>> = {
     supportsRitualCasting: false,
     supportsSpiritTrance: false,
     milestoneFeaturesByLevel: {
-      1: ['barbarian.blood_fury', 'barbarian.unarmored_fortitude'],
+      1: ['barbarian.blood_fury', 'barbarian.weapon_mastery_2', 'barbarian.unarmored_fortitude'],
       2: ['barbarian.reckless_attack', 'barbarian.danger_sense'],
+      3: ['barbarian.primal_knowledge'],
+      4: ['barbarian.weapon_mastery_3'],
       5: ['barbarian.extra_attack_2', 'barbarian.fast_movement'],
       9: ['barbarian.brutal_critical_1'],
+      10: ['barbarian.weapon_mastery_4'],
       11: ['barbarian.relentless_fury_save'],
       13: ['barbarian.brutal_critical_2'],
       15: ['barbarian.persistent_fury'],
@@ -193,7 +235,12 @@ export const CLASS_CATALOG: Readonly<Record<ClassId, ClassDefinition>> = {
     savingThrowProficiencies: ['INT', 'WIS'],
     defaultSkillProficiencies: ['ARCANA', 'HISTORY', 'INVESTIGATION'],
     initialExpertiseCount: 0,
-    weaponProficiencies: ['STAFF_AND_FOCUS', 'SIMPLE'],
+    weaponProficiencyRule: {
+      categories: ['ARCANE_FOCUS_STAFF'],
+      allowsMartialFinesseOrLight: false,
+      specificTemplateIds: ['DAGGER', 'LIGHT_CROSSBOW', 'QUARTERSTAFF'],
+    },
+    defaultWeaponMasteryTemplates: [],
     armorProficiencies: ['CLOTHING'],
     preferredArmorClass: 'CLOTHING',
     shieldProficiency: false,
@@ -221,9 +268,14 @@ export const CLASS_CATALOG: Readonly<Record<ClassId, ClassDefinition>> = {
     primaryResourceId: 'MANA',
     secondaryResourceId: 'FAITH',
     savingThrowProficiencies: ['WIS', 'CHA'],
-    defaultSkillProficiencies: ['MEDICINE', 'RELIGION'],
+    defaultSkillProficiencies: ['MEDICINE', 'RELIGION', 'INSIGHT'],
     initialExpertiseCount: 0,
-    weaponProficiencies: ['SIMPLE', 'STAFF_AND_FOCUS'],
+    weaponProficiencyRule: {
+      categories: ['SIMPLE_MELEE', 'SIMPLE_RANGED', 'ARCANE_FOCUS_STAFF'],
+      allowsMartialFinesseOrLight: false,
+      specificTemplateIds: ['WARHAMMER'],
+    },
+    defaultWeaponMasteryTemplates: [],
     armorProficiencies: ['CLOTHING', 'LIGHT', 'MEDIUM'],
     preferredArmorClass: 'MEDIUM',
     shieldProficiency: true,
@@ -250,9 +302,14 @@ export const CLASS_CATALOG: Readonly<Record<ClassId, ClassDefinition>> = {
     primaryResourceId: 'MANA',
     secondaryResourceId: 'METAMAGIC',
     savingThrowProficiencies: ['CON', 'CHA'],
-    defaultSkillProficiencies: ['ARCANA', 'PERSUASION'],
+    defaultSkillProficiencies: ['ARCANA', 'PERSUASION', 'INTIMIDATION'],
     initialExpertiseCount: 0,
-    weaponProficiencies: ['STAFF_AND_FOCUS', 'SIMPLE'],
+    weaponProficiencyRule: {
+      categories: ['ARCANE_FOCUS_STAFF'],
+      allowsMartialFinesseOrLight: false,
+      specificTemplateIds: ['DAGGER', 'LIGHT_CROSSBOW', 'QUARTERSTAFF'],
+    },
+    defaultWeaponMasteryTemplates: [],
     armorProficiencies: ['CLOTHING'],
     preferredArmorClass: 'CLOTHING',
     shieldProficiency: false,
@@ -281,7 +338,12 @@ export const CLASS_CATALOG: Readonly<Record<ClassId, ClassDefinition>> = {
     savingThrowProficiencies: ['WIS', 'CHA'],
     defaultSkillProficiencies: ['ARCANA', 'INTIMIDATION', 'DECEPTION'],
     initialExpertiseCount: 0,
-    weaponProficiencies: ['SIMPLE', 'FINESSE', 'STAFF_AND_FOCUS'],
+    weaponProficiencyRule: {
+      categories: ['SIMPLE_MELEE', 'SIMPLE_RANGED', 'ARCANE_FOCUS_STAFF'],
+      allowsMartialFinesseOrLight: true,
+      specificTemplateIds: ['LONGSWORD'],
+    },
+    defaultWeaponMasteryTemplates: ['RAPIER'],
     armorProficiencies: ['CLOTHING', 'LIGHT'],
     preferredArmorClass: 'LIGHT',
     shieldProficiency: false,
@@ -291,6 +353,7 @@ export const CLASS_CATALOG: Readonly<Record<ClassId, ClassDefinition>> = {
       'PATRON_ASH_COURT',
       'PATRON_VOID',
       'PATRON_SECRETS',
+      'PATRON_BLADE_PACT',
     ],
     supportsRitualCasting: true,
     supportsSpiritTrance: false,
@@ -315,7 +378,12 @@ export const CLASS_CATALOG: Readonly<Record<ClassId, ClassDefinition>> = {
     savingThrowProficiencies: ['CON', 'INT'],
     defaultSkillProficiencies: ['ARCANA', 'INSIGHT', 'HISTORY'],
     initialExpertiseCount: 0,
-    weaponProficiencies: ['STAFF_AND_FOCUS', 'SIMPLE'],
+    weaponProficiencyRule: {
+      categories: ['ARCANE_FOCUS_STAFF'],
+      allowsMartialFinesseOrLight: false,
+      specificTemplateIds: ['DAGGER', 'LIGHT_CROSSBOW', 'QUARTERSTAFF'],
+    },
+    defaultWeaponMasteryTemplates: [],
     armorProficiencies: ['CLOTHING'],
     preferredArmorClass: 'CLOTHING',
     shieldProficiency: false,
@@ -344,7 +412,12 @@ export const CLASS_CATALOG: Readonly<Record<ClassId, ClassDefinition>> = {
     savingThrowProficiencies: ['INT', 'WIS'],
     defaultSkillProficiencies: ['NATURE', 'MEDICINE', 'SURVIVAL'],
     initialExpertiseCount: 0,
-    weaponProficiencies: ['SIMPLE', 'STAFF_AND_FOCUS', 'NATURAL'],
+    weaponProficiencyRule: {
+      categories: ['SIMPLE_MELEE', 'SIMPLE_RANGED', 'ARCANE_FOCUS_STAFF', 'NATURAL'],
+      allowsMartialFinesseOrLight: false,
+      specificTemplateIds: ['SCIMITAR'],
+    },
+    defaultWeaponMasteryTemplates: [],
     armorProficiencies: ['CLOTHING', 'LIGHT', 'MEDIUM'],
     preferredArmorClass: 'MEDIUM',
     shieldProficiency: true,
@@ -353,7 +426,7 @@ export const CLASS_CATALOG: Readonly<Record<ClassId, ClassDefinition>> = {
     supportsRitualCasting: true,
     supportsSpiritTrance: false,
     milestoneFeaturesByLevel: {
-      1: ['druid.druidic_herbalism', 'druid.wild_essence_cycle', 'druid.spells_rank_1'],
+      1: ['druid.druidic_herbalism', 'druid.primal_aspect_minor', 'druid.spells_rank_1'],
       3: ['druid.wild_shape_terrestrial'],
       5: ['druid.aquatic_and_primal_strikes', 'druid.spells_rank_2'],
       9: ['druid.aerial_and_elemental_forms', 'druid.spells_rank_3'],
@@ -371,9 +444,14 @@ export const CLASS_CATALOG: Readonly<Record<ClassId, ClassDefinition>> = {
     primaryResourceId: 'VIGOR',
     secondaryResourceId: 'MANA',
     savingThrowProficiencies: ['WIS', 'CHA'],
-    defaultSkillProficiencies: ['PERSUASION', 'RELIGION'],
+    defaultSkillProficiencies: ['PERSUASION', 'RELIGION', 'ATHLETICS'],
     initialExpertiseCount: 0,
-    weaponProficiencies: ['SIMPLE', 'MARTIAL', 'HEAVY', 'FINESSE'],
+    weaponProficiencyRule: {
+      categories: ['SIMPLE_MELEE', 'SIMPLE_RANGED', 'MARTIAL_MELEE', 'MARTIAL_RANGED'],
+      allowsMartialFinesseOrLight: true,
+      specificTemplateIds: [],
+    },
+    defaultWeaponMasteryTemplates: ['LONGSWORD', 'WARHAMMER'],
     armorProficiencies: ['CLOTHING', 'LIGHT', 'MEDIUM', 'HEAVY'],
     preferredArmorClass: 'HEAVY',
     shieldProficiency: true,
@@ -382,7 +460,7 @@ export const CLASS_CATALOG: Readonly<Record<ClassId, ClassDefinition>> = {
     supportsRitualCasting: false,
     supportsSpiritTrance: false,
     milestoneFeaturesByLevel: {
-      1: ['paladin.gray_oath', 'paladin.lay_on_hands'],
+      1: ['paladin.gray_oath', 'paladin.weapon_mastery_2', 'paladin.lay_on_hands'],
       2: ['paladin.oath_smite', 'paladin.spells_rank_1'],
       5: ['paladin.extra_attack_2'],
       6: ['paladin.aura_of_presence_saves'],
@@ -402,8 +480,13 @@ export const CLASS_CATALOG: Readonly<Record<ClassId, ClassDefinition>> = {
     secondaryResourceId: 'MANA',
     savingThrowProficiencies: ['STR', 'DEX'],
     defaultSkillProficiencies: ['SURVIVAL', 'PERCEPTION', 'NATURE'],
-    initialExpertiseCount: 0,
-    weaponProficiencies: ['SIMPLE', 'MARTIAL', 'FINESSE', 'RANGED'],
+    initialExpertiseCount: 1,
+    weaponProficiencyRule: {
+      categories: ['SIMPLE_MELEE', 'SIMPLE_RANGED', 'MARTIAL_MELEE', 'MARTIAL_RANGED'],
+      allowsMartialFinesseOrLight: true,
+      specificTemplateIds: [],
+    },
+    defaultWeaponMasteryTemplates: ['LONGBOW', 'SHORTSWORD'],
     armorProficiencies: ['CLOTHING', 'LIGHT', 'MEDIUM'],
     preferredArmorClass: 'MEDIUM',
     shieldProficiency: true,
@@ -416,7 +499,7 @@ export const CLASS_CATALOG: Readonly<Record<ClassId, ClassDefinition>> = {
     supportsRitualCasting: false,
     supportsSpiritTrance: false,
     milestoneFeaturesByLevel: {
-      1: ['ranger.born_explorer', 'ranger.quarry_study'],
+      1: ['ranger.born_explorer', 'ranger.weapon_mastery_2', 'ranger.deft_expertise_1'],
       2: ['ranger.hunters_mark', 'ranger.spells_rank_1'],
       3: ['ranger.hunter_conclave'],
       5: ['ranger.extra_attack_2'],
@@ -437,7 +520,12 @@ export const CLASS_CATALOG: Readonly<Record<ClassId, ClassDefinition>> = {
     savingThrowProficiencies: ['WIS', 'CON'],
     defaultSkillProficiencies: ['NATURE', 'INSIGHT', 'RELIGION'],
     initialExpertiseCount: 0,
-    weaponProficiencies: ['SIMPLE', 'MARTIAL', 'STAFF_AND_FOCUS'],
+    weaponProficiencyRule: {
+      categories: ['SIMPLE_MELEE', 'SIMPLE_RANGED', 'ARCANE_FOCUS_STAFF'],
+      allowsMartialFinesseOrLight: false,
+      specificTemplateIds: ['BATTLEAXE', 'WARHAMMER', 'LONGSWORD'],
+    },
+    defaultWeaponMasteryTemplates: ['BATTLEAXE', 'QUARTERSTAFF'],
     armorProficiencies: ['CLOTHING', 'LIGHT', 'MEDIUM'],
     preferredArmorClass: 'MEDIUM',
     shieldProficiency: true,
@@ -446,9 +534,9 @@ export const CLASS_CATALOG: Readonly<Record<ClassId, ClassDefinition>> = {
     supportsRitualCasting: true,
     supportsSpiritTrance: true,
     milestoneFeaturesByLevel: {
-      1: ['shaman.ancestral_medium', 'shaman.imbue_weapon'],
+      1: ['shaman.ancestral_medium', 'shaman.weapon_mastery_1', 'shaman.imbue_weapon'],
       2: ['shaman.spirit_totems_1', 'shaman.spells_rank_1'],
-      5: ['shaman.extra_attack_2', 'shaman.spirit_totems_2'],
+      5: ['shaman.extra_attack_2', 'shaman.weapon_mastery_2', 'shaman.spirit_totems_2'],
       7: ['shaman.spells_rank_2', 'shaman.omen_vision'],
       11: ['shaman.elemental_chain_overload'],
       13: ['shaman.spells_rank_3', 'shaman.ancestral_rebirth_ward'],
@@ -466,7 +554,12 @@ export const CLASS_CATALOG: Readonly<Record<ClassId, ClassDefinition>> = {
     savingThrowProficiencies: ['DEX', 'CHA'],
     defaultSkillProficiencies: ['PERSUASION', 'DECEPTION', 'PERFORMANCE', 'INSIGHT'],
     initialExpertiseCount: 2,
-    weaponProficiencies: ['SIMPLE', 'FINESSE', 'RANGED'],
+    weaponProficiencyRule: {
+      categories: ['SIMPLE_MELEE', 'SIMPLE_RANGED'],
+      allowsMartialFinesseOrLight: true,
+      specificTemplateIds: ['LONGSWORD', 'HAND_CROSSBOW'],
+    },
+    defaultWeaponMasteryTemplates: ['RAPIER', 'SCIMITAR'],
     armorProficiencies: ['CLOTHING', 'LIGHT'],
     preferredArmorClass: 'LIGHT',
     shieldProficiency: false,
@@ -475,10 +568,10 @@ export const CLASS_CATALOG: Readonly<Record<ClassId, ClassDefinition>> = {
     supportsRitualCasting: true,
     supportsSpiritTrance: false,
     milestoneFeaturesByLevel: {
-      1: ['bard.bardic_inspiration', 'bard.psychic_echo'],
+      1: ['bard.bardic_inspiration', 'bard.weapon_mastery_1', 'bard.psychic_echo'],
       2: ['bard.jack_of_all_trades', 'bard.song_of_rest', 'bard.spells_rank_1'],
       3: ['bard.blade_flourishes', 'bard.expertise_1'],
-      5: ['bard.extra_attack_2', 'bard.countercharm'],
+      5: ['bard.extra_attack_2', 'bard.weapon_mastery_2', 'bard.countercharm'],
       7: ['bard.spells_rank_2'],
       10: ['bard.magical_secrets_1', 'bard.expertise_2'],
       13: ['bard.spells_rank_3', 'bard.unfailing_inspiration'],
@@ -494,6 +587,7 @@ export function getClassDefinition(classId: ClassId): ClassDefinition {
 export function getClassProgressionAtLevel(
   classId: ClassId,
   level: number,
+  subclassOrPactId: string | null = null,
 ): ClassProgressionSnapshot {
   if (!Number.isSafeInteger(level) || level < 1 || level > 20) {
     throw new RangeError(`Level must be in [1, 20], got ${level}.`);
@@ -508,7 +602,6 @@ export function getClassProgressionAtLevel(
     }
   }
 
-  // Attacks per action
   let attacksPerAction: 1 | 2 | 3 | 4 = 1;
   if (classId === 'WARRIOR') {
     if (level >= 20) {
@@ -525,93 +618,66 @@ export function getClassProgressionAtLevel(
     attacksPerAction = 2;
   }
 
-  // Spell Rank
+  // 5.5e Weapon Masteries Known Scaling (Plan 1)
+  let weaponMasterySlots = 0;
+  switch (classId) {
+    case 'WARRIOR':
+      weaponMasterySlots = level >= 16 ? 6 : level >= 10 ? 5 : level >= 4 ? 4 : 3;
+      break;
+    case 'BARBARIAN':
+      weaponMasterySlots = level >= 10 ? 4 : level >= 4 ? 3 : 2;
+      break;
+    case 'ROGUE':
+      weaponMasterySlots = level >= 10 ? 3 : 2;
+      break;
+    case 'MONK':
+    case 'PALADIN':
+    case 'RANGER':
+      weaponMasterySlots = 2;
+      break;
+    case 'SHAMAN':
+    case 'BARD':
+      weaponMasterySlots = level >= 5 ? 2 : 1;
+      break;
+    case 'WARLOCK':
+      weaponMasterySlots = subclassOrPactId === 'PATRON_BLADE_PACT' ? 1 : 0;
+      break;
+    default:
+      weaponMasterySlots = 0;
+      break;
+  }
+
   let maxSpellRank: SpellRank = 0;
   if (def.archetype === 'MYSTIC') {
-    if (level >= 17) {
-      maxSpellRank = 5;
-    } else if (level >= 13) {
-      maxSpellRank = 4;
-    } else if (level >= 9) {
-      maxSpellRank = 3;
-    } else if (level >= 5) {
-      maxSpellRank = 2;
-    } else {
-      maxSpellRank = 1;
-    }
+    maxSpellRank = level >= 17 ? 5 : level >= 13 ? 4 : level >= 9 ? 3 : level >= 5 ? 2 : 1;
   } else if (def.archetype === 'HYBRID') {
-    if (level >= 13) {
-      maxSpellRank = 3;
-    } else if (level >= 7) {
-      maxSpellRank = 2;
-    } else if (level >= 2) {
-      maxSpellRank = 1;
-    }
+    maxSpellRank = level >= 13 ? 3 : level >= 7 ? 2 : level >= 2 ? 1 : 0;
   }
 
-  // Monk Martial Arts Die
   let martialArtsDieSides: 4 | 6 | 8 | 10 | 12 | null = null;
   if (classId === 'MONK') {
-    if (level >= 20) {
-      martialArtsDieSides = 12;
-    } else if (level >= 17) {
-      martialArtsDieSides = 10;
-    } else if (level >= 11) {
-      martialArtsDieSides = 8;
-    } else if (level >= 5) {
-      martialArtsDieSides = 6;
-    } else {
-      martialArtsDieSides = 4;
-    }
+    martialArtsDieSides =
+      level >= 20 ? 12 : level >= 17 ? 10 : level >= 11 ? 8 : level >= 5 ? 6 : 4;
   }
 
-  // Bardic Inspiration Die
   let bardicInspirationDieSides: 6 | 8 | 10 | 12 | null = null;
   if (classId === 'BARD') {
-    if (level >= 15) {
-      bardicInspirationDieSides = 12;
-    } else if (level >= 10) {
-      bardicInspirationDieSides = 10;
-    } else if (level >= 5) {
-      bardicInspirationDieSides = 8;
-    } else {
-      bardicInspirationDieSides = 6;
-    }
+    bardicInspirationDieSides = level >= 15 ? 12 : level >= 10 ? 10 : level >= 5 ? 8 : 6;
   }
 
-  // Barbarian Brutal Critical
   let brutalCriticalExtraDice = 0;
   if (classId === 'BARBARIAN') {
-    if (level >= 17) {
-      brutalCriticalExtraDice = 3;
-    } else if (level >= 13) {
-      brutalCriticalExtraDice = 2;
-    } else if (level >= 9) {
-      brutalCriticalExtraDice = 1;
-    }
+    brutalCriticalExtraDice = level >= 17 ? 3 : level >= 13 ? 2 : level >= 9 ? 1 : 0;
   }
 
-  // Summoner slots & Shaman totems
   let maxActiveSummons = 0;
   if (classId === 'SUMMONER') {
-    if (level >= 17) {
-      maxActiveSummons = 3;
-    } else if (level >= 9) {
-      maxActiveSummons = 2;
-    } else {
-      maxActiveSummons = 1;
-    }
+    maxActiveSummons = level >= 17 ? 3 : level >= 9 ? 2 : 1;
   }
 
   let maxActiveTotems = 0;
   if (classId === 'SHAMAN') {
-    if (level >= 20) {
-      maxActiveTotems = 4;
-    } else if (level >= 5) {
-      maxActiveTotems = 2;
-    } else if (level >= 2) {
-      maxActiveTotems = 1;
-    }
+    maxActiveTotems = level >= 20 ? 4 : level >= 5 ? 2 : level >= 2 ? 1 : 0;
   }
 
   const attributeCapOverrides: Partial<Record<AbilityId, number>> = {};
@@ -632,6 +698,8 @@ export function getClassProgressionAtLevel(
     level,
     attacksPerAction,
     criticalHitMinNaturalRoll: classId === 'WARRIOR' && level >= 15 ? 19 : 20,
+    weaponMasterySlots,
+    hasTacticalMaster: classId === 'WARRIOR' && level >= 9,
     maxSpellRank,
     sneakAttackDiceCount: classId === 'ROGUE' ? Math.ceil(level / 2) : 0,
     martialArtsDieSides,

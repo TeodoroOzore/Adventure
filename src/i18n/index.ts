@@ -12,6 +12,7 @@ import type {
   RollOutcome,
   SkillId,
   SupportedLocale,
+  WeaponMasteryId,
 } from '../core/index.js';
 import esCharacterDictionary from './es/character.json' with { type: 'json' };
 import esSystemDictionary from './es/system.json' with { type: 'json' };
@@ -107,6 +108,16 @@ export function getDamageTypeLabel(
   switch (locale) {
     case 'es':
       return esCharacterDictionary.damageTypes[damageType];
+  }
+}
+
+export function getWeaponMasteryLabel(
+  masteryId: WeaponMasteryId,
+  locale: SupportedLocale = DEFAULT_LOCALE,
+): string {
+  switch (locale) {
+    case 'es':
+      return esCharacterDictionary.weaponMasteries[masteryId];
   }
 }
 

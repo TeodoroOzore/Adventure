@@ -262,7 +262,7 @@ describe('All 14 Classes: Symmetric Dual Resources, Unique Mechanics, and Progre
       subclassOrPactId: 'OATH_VIGIL',
       level: 6,
       baseAttributes: { STR: 15, DEX: 10, CON: 13, INT: 8, WIS: 12, CHA: 14 },
-      chosenRacialAttributes: ['STR', 'CHA'], // CHA 15 (+2) => +2 to all saving throws!
+      chosenRacialAttributes: ['STR', 'CHA', 'CON'], // Human +1/+1/+1: CHA 15 (+2) => +2 to all saving throws!
       attributeMethod: 'STANDARD_ARRAY',
     });
     const palSheet = computeActorSheet(paladin);

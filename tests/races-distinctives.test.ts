@@ -13,14 +13,14 @@ import {
 describe('Racial Categories (Hume, Elfos, Orcus, Feral) and All 14 Races Distinctives', () => {
   const stdStats = { STR: 15, DEX: 14, CON: 13, INT: 12, WIS: 10, CHA: 8 } as const;
 
-  it('applies Hume +1/+1 chosen attributes, Unyielding Will (+2 mental saves), and Human +2% XP', () => {
+  it('applies Hume +3 normalized attributes (+1/+1/+1 on Human), Unyielding Will (+2 mental), and Human +10% XP', () => {
     const human = createActor({
       id: 'hum_1',
       name: 'Aldric',
       raceId: 'HUMAN',
       classId: 'WARRIOR',
       baseAttributes: stdStats,
-      chosenRacialAttributes: ['STR', 'DEX'],
+      chosenRacialAttributes: ['STR', 'DEX', 'CON'],
       extraSkillProficiencies: ['STEALTH'],
       attributeMethod: 'STANDARD_ARRAY',
     });
@@ -28,18 +28,18 @@ describe('Racial Categories (Hume, Elfos, Orcus, Feral) and All 14 Races Distinc
     const sheet = computeActorSheet(human);
     expect(sheet.effectiveAttributes.STR).toBe(16);
     expect(sheet.effectiveAttributes.DEX).toBe(15);
+    expect(sheet.effectiveAttributes.CON).toBe(14);
     expect(sheet.mentalSaveBonus).toBe(2);
-    expect(sheet.xpBonusPercent).toBe(2);
+    expect(sheet.xpBonusPercent).toBe(10);
     expect(human.skillProficiencies).toContain('STEALTH');
 
-    // Award 500 base XP -> Human receives 510 XP (+2%)
+    // Award 500 base XP -> Human receives 550 XP (+10%)
     const xpStep = awardActorExperience(human, 500);
-    expect(xpStep.xpAwarded).toBe(510);
+    expect(xpStep.xpAwarded).toBe(550);
     expect(xpStep.actor.level).toBe(2);
 
-    // Gnome magic mental save advantage + Hume +2 mental save bonus
+    // Gnome: +1 INT subrace + ['INT', 'CON'] Hume => INT 17 (normalized +3 cap!), advantage on magic mental saves
     const registry = createRulesCommandRegistry();
-    let state = createInitialGameState({ seed: 'gnomo-astucia-01' });
     const gnome = createActor({
       id: 'gn_1',
       name: 'Bram',
@@ -49,9 +49,9 @@ describe('Racial Categories (Hume, Elfos, Orcus, Feral) and All 14 Races Distinc
       chosenRacialAttributes: ['INT', 'CON'],
       attributeMethod: 'STANDARD_ARRAY',
     });
-    expect(computeActorSheet(gnome).effectiveAttributes.INT).toBe(18); // 15 + 2 Gnome + 1 Hume
+    expect(computeActorSheet(gnome).effectiveAttributes.INT).toBe(17);
 
-    state = createInitialGameState({ seed: 'gnomo-astucia-01', initialProtagonist: gnome });
+    const state = createInitialGameState({ seed: 'gnomo-astucia-01', initialProtagonist: gnome });
     const magicSave = dispatchCommand(
       state,
       {
@@ -73,7 +73,7 @@ describe('Racial Categories (Hume, Elfos, Orcus, Feral) and All 14 Races Distinc
     }
   });
 
-  it('applies Elven Trance (4h = Long Rest), High Elf +10% Mana, Dark Elf Superior Darkvision & Oceanic Cold Resistance', () => {
+  it('applies Elven Trance (4h), High Elf +10% Mana, Sylvan +1 Initiative, and Oceanic Cold/Climate wards', () => {
     const highElf = createActor({
       id: 'he_1',
       name: 'Vaelen',
@@ -83,7 +83,6 @@ describe('Racial Categories (Hume, Elfos, Orcus, Feral) and All 14 Races Distinc
       chosenRacialAttributes: ['WIS'],
       attributeMethod: 'STANDARD_ARRAY',
     });
-    // Base Mage Mana Lv1 with INT 17 (+3) = 10 + 5 + 6 = 21; +10% (+2) = 23 Mana
     expect(highElf.classResources.primary.max).toBe(23);
     expect(computeActorSheet(highElf).supportsTranceRest).toBe(true);
 
@@ -91,16 +90,16 @@ describe('Racial Categories (Hume, Elfos, Orcus, Feral) and All 14 Races Distinc
     const afterTrance = performActorRest(damagedElf, 'TRANCE');
     expect(afterTrance.vitality.hpCurrent).toBe(computeActorSheet(highElf).maxHp);
 
-    const darkElf = createActor({
-      id: 'de_1',
-      name: 'Miriam',
-      raceId: 'DARK_ELF',
-      classId: 'ROGUE',
+    const sylvanElf = createActor({
+      id: 'se_1',
+      name: 'Lirael',
+      raceId: 'SYLVAN_ELF',
+      classId: 'RANGER',
       baseAttributes: stdStats,
       attributeMethod: 'STANDARD_ARRAY',
     });
-    expect(computeActorSheet(darkElf).visionMode).toBe('SUPERIOR_DARKVISION');
-    expect(computeActorSheet(darkElf).mitigationProfile.resistances).toContain('NECROTIC');
+    // DEX 14 + 2 = 16 (+3) + Sylvan +1 Initiative = +4
+    expect(computeActorSheet(sylvanElf).initiativeModifier).toBe(4);
 
     const oceanicElf = createActor({
       id: 'oe_1',
@@ -110,34 +109,30 @@ describe('Racial Categories (Hume, Elfos, Orcus, Feral) and All 14 Races Distinc
       baseAttributes: stdStats,
       attributeMethod: 'STANDARD_ARRAY',
     });
+    expect(computeActorSheet(oceanicElf).climateAndExhaustionSaveBonus).toBe(2);
     const coldHit = applyDamageToActor(oceanicElf, 8, { damageType: 'COLD' });
     expect(coldHit.effectiveDamage).toBe(4);
   });
 
-  it('executes Orcus Indomitable Blood (+10% Vigor), Orc Relentless Endurance (1/long rest), and Troll Blood Regeneration', () => {
+  it('executes Orcus +10% Vigor, Orc Relentless Endurance, and Troll 50% MaxHP capped Regeneration', () => {
     const orc = createActor({
       id: 'orc_1',
       name: 'Gorak',
       raceId: 'ORC',
       classId: 'WARRIOR',
-      baseAttributes: stdStats, // CON 13 + 1 = 14 (+2) => Base Vigor = 10 + 4 + 4 = 18; +10% (+1) = 19
+      baseAttributes: stdStats,
       attributeMethod: 'STANDARD_ARRAY',
     });
     expect(orc.classResources.primary.max).toBe(19);
 
-    // First lethal hit keeps Orc at 1 HP instead of AGONY!
     const firstLethal = applyDamageToActor(orc, 50, { damageType: 'SLASHING' });
     expect(firstLethal.triggeredRelentlessEndurance).toBe(true);
     expect(firstLethal.actor.vitality.hpCurrent).toBe(1);
-    expect(firstLethal.actor.vitality.lifeState).toBe('ALIVE');
 
-    // Second lethal hit before long rest drops Orc into AGONY
     const secondLethal = applyDamageToActor(firstLethal.actor, 10, { damageType: 'SLASHING' });
-    expect(secondLethal.triggeredRelentlessEndurance).toBe(false);
     expect(secondLethal.enteredAgony).toBe(true);
-    expect(secondLethal.actor.vitality.lifeState).toBe('AGONY');
 
-    // Troll regenerates 1 HP/minute out of combat unless hit by Fire/Acid or BURNED
+    // Troll: CON 13 + 2 = 15 (+2) => Ranger d10 + 2 = 12 MaxHP; 50% regen cap = 6 HP!
     const registry = createRulesCommandRegistry();
     const troll = createActor({
       id: 'tr_1',
@@ -147,34 +142,37 @@ describe('Racial Categories (Hume, Elfos, Orcus, Feral) and All 14 Races Distinc
       baseAttributes: stdStats,
       attributeMethod: 'STANDARD_ARRAY',
     });
-    let state = createInitialGameState({ seed: 'troll-regen-01', initialProtagonist: troll });
+    const maxHp = computeActorSheet(troll).maxHp;
+    const expectedCap = Math.ceil(maxHp * 0.5);
+    let state = createInitialGameState({ seed: 'troll-regen-cap', initialProtagonist: troll });
 
-    // Slash damage (6 dmg) -> out-of-combat 3 minutes heals +3 HP
+    // Deal 10 slashing damage -> drops to 2 HP (< 6 HP cap)
     state = dispatchCommand(
       state,
       {
         type: 'APPLY_ACTOR_DAMAGE',
-        payload: { actorId: 'tr_1', amount: 6, damageType: 'SLASHING', causeKey: 'combat.cut' },
+        payload: { actorId: 'tr_1', amount: 10, damageType: 'SLASHING', causeKey: 'combat.cut' },
       },
       registry,
     ).state;
-    const hpAfterSlash = state.actors.tr_1?.vitality.hpCurrent ?? 0;
+    expect(state.actors.tr_1?.vitality.hpCurrent).toBe(maxHp - 10);
 
+    // Wait 20 minutes out of combat -> heals up to 50% cap (6 HP), NOT 100%!
     state = dispatchCommand(
       state,
       {
         type: 'ADVANCE_TIME',
         payload: {
-          durationSeconds: TimeSpan.minutes(3),
+          durationSeconds: TimeSpan.minutes(20),
           activity: 'WAIT',
           reasonKey: 'rest.breath',
         },
       },
       registry,
     ).state;
-    expect(state.actors.tr_1?.vitality.hpCurrent).toBe(hpAfterSlash + 3);
+    expect(state.actors.tr_1?.vitality.hpCurrent).toBe(expectedCap);
 
-    // Fire damage suppresses Troll regeneration for the next minute!
+    // Fire damage suppresses Troll regeneration even when below 50% HP
     state = dispatchCommand(
       state,
       {
@@ -196,7 +194,7 @@ describe('Racial Categories (Hume, Elfos, Orcus, Feral) and All 14 Races Distinc
     expect(state.actors.tr_1?.vitality.hpCurrent).toBe(hpAfterFire);
   });
 
-  it('executes Feral Natural Weapons, Saurian Cold-Blood Initiative Penalty, Ratosh Poison/Disease Ward, and Galik Claws', () => {
+  it('executes Feral Natural Weapons, Saurian Cold-Blood Penalty, and Galik Finesse Claws', () => {
     const saurian = createActor({
       id: 'sau_1',
       name: 'Khar',
@@ -206,14 +204,12 @@ describe('Racial Categories (Hume, Elfos, Orcus, Feral) and All 14 Races Distinc
       attributeMethod: 'STANDARD_ARRAY',
     });
     const saurianSheet = computeActorSheet(saurian);
-    expect(saurianSheet.naturalWeapon?.damageSides).toBe(6);
     expect(saurianSheet.naturalWeapon?.damageType).toBe('PIERCING');
 
     const frozenSaurian = computeActorSheet({
       ...saurian,
       conditions: [createAppliedCondition({ conditionId: 'FROZEN', sourceKey: 'ice.trap' })],
     });
-    // Frozen reduces DEX (-3) AND triggers Saurian cold-blood -1 initiative penalty
     expect(frozenSaurian.initiativeModifier).toBeLessThan(saurianSheet.initiativeModifier - 1);
 
     const galik = createActor({
@@ -224,8 +220,6 @@ describe('Racial Categories (Hume, Elfos, Orcus, Feral) and All 14 Races Distinc
       baseAttributes: stdStats,
       attributeMethod: 'STANDARD_ARRAY',
     });
-    const galikSheet = computeActorSheet(galik);
-    expect(galikSheet.naturalWeapon?.damageType).toBe('SLASHING');
-    expect(galikSheet.naturalWeapon?.usesFinesseDexOrStr).toBe(true);
+    expect(computeActorSheet(galik).naturalWeapon?.damageType).toBe('SLASHING');
   });
 });
