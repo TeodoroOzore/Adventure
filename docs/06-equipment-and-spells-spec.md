@@ -1,63 +1,60 @@
-# Especificacion de Arsenal, Evolucion de Equipo y Compendio de Conjuros
+# Especificacion de Posicionamiento sin Cuadricula, Arsenal, Evolucion y Conjuros
 
-Este documento formaliza la arquitectura hibrida determinista de **objetos equipables, herramientas, consumibles, evolucion de rareza en 5 grados, Sintonizacion y compendio curado de conjuros** previa a la capa de generacion procedural de mundo (Fase 3).
-
----
-
-## 1. Catalogo Base de Chasis (`87` Plantillas Curadas)
-
-El motor separa los **chasis mecanicos curados** (`BASE_ITEM_TEMPLATES` en `src/rules/inventory/index.ts`) de su **evolucion procedural determinista por seed** (`src/rules/equipment-evolution/index.ts`).
-
-### 1.1 Armas (`27` Chasis) y Canalizadores Misticos (`4` Chasis)
-- **Simples cuerpo a cuerpo y arrojadizas (`6` + `1` baston)**: `DAGGER` (`1d4` perforante, `NICK`), `SICKLE` (`1d4` cortante, `NICK`), `HANDAXE` (`1d6` cortante, `VEX`), `JAVELIN` (`1d6` perforante arrojadiza, `SLOW`), `MACE` (`1d6` contundente, `SAP`), `SPEAR` (`1d6/1d8` perforante, `SAP`) y `QUARTERSTAFF` (`1d6/1d8` contundente, `TOPPLE`).
-- **Simples a distancia (`2`)**: `SHORTBOW` (`1d6`, `VEX`) y `LIGHT_CROSSBOW` (`1d8`, `LOADING`, `SLOW`).
-- **Marciales cuerpo a cuerpo (`13`)**: `SHORTSWORD` (`VEX`), `SCIMITAR` (`NICK`), `RAPIER` (`VEX`), `LONGSWORD` (`SAP`), `BATTLEAXE` (`TOPPLE`), `WARHAMMER` (`PUSH`), `FLAIL` (`SAP`), `MORNINGSTAR` (`SAP`), `TRIDENT` (`TOPPLE`), `GREATAXE` (`CLEAVE`), `GREATSWORD` (`GRAZE`), `HALBERD` (`CLEAVE`) y `MAUL` (`TOPPLE`).
-- **Marciales a distancia y polvora (`5`)**: `HAND_CROSSBOW` (`VEX`), `LONGBOW` (`SLOW`), `HEAVY_CROSSBOW` (`PUSH`), `PISTOL` (`1d10`, `LOADING`, `FIREARM`, `VEX`) y `MUSKET` (`1d12`, `TWO_HANDED`, `LOADING`, `FIREARM`, `SLOW`).
-- **Canalizadores misticos (`4`, categoria `FOCUS`)**: `ARCANE_ORB` (Orbe Arcano), `GRIMOIRE_FOCUS` (Grimorio Canalizador), `RELIQUARY_SYMBOL` (Simbolo Relicario) y `TOTEMIC_FETISH` (Fetiche Totemico). Competentes para las `10` clases usuarias de Mana (`6` Misticas + `4` Hibridas).
-
-### 1.2 Armaduras, Escudos, Indumentaria, Herramientas y Consumibles (`56` Chasis)
-- **Armaduras (`16`)**:
-  - `CLOTHING` (`4`): `CLOTH_ROBES`, `RITUAL_VESTMENTS`, `DISCIPLINE_GARB` y `WARDED_ROBES` (`+1` sobre formula sin armadura).
-  - `LIGHT` (`3`): `PADDED_ARMOR`, `LEATHER_ARMOR` y `STUDDED_LEATHER`.
-  - `MEDIUM` (`5`): `HIDE_ARMOR`, `CHAIN_SHIRT`, `SCALE_MAIL`, `BREASTPLATE` y `HALF_PLATE`.
-  - `HEAVY` (`4`): `RING_MAIL`, `CHAINMAIL`, `SPLINT_ARMOR` y `FULL_PLATE`.
-- **Escudos (`3`)**: `BUCKLER_SHIELD` (`+1 CA`), `WOODEN_SHIELD` (`+2 CA`) y `TOWER_SHIELD` (`+3 CA`).
-- **Equipo de ranura (`21`)**: Yelmos (`4`), Capas (`3`), Guantes (`3`), Botas (`3`), Collares (`2`), Amuletos (`2`), Anillos (`2`) y Cinturon/Bolsa de Componentes (`2`).
-- **Herramientas (`6`)**: `THIEVES_TOOLS`, `HEALER_HERBAL_KIT`, `ALCHEMIST_POISON_KIT`, `CLIMBING_RIG`, `LANTERN` y `TORCH`.
-- **Consumibles (`10`)**: `RATIONS`, `WATERSKIN`, `HEALING_TONIC`, `MANA_ETHER`, `SMELLING_SALTS`, `BANDAGES`, `ANTITOXIN_VIAL`, `DISEASE_SALVE`, `ELEMENTAL_BLADE_OIL` y `AMMUNITION_PACK`.
+Este documento formaliza el sistema espacial de **3 posiciones tacticas sin cuadricula**, las **Maestrias de Armas por familia (`templateId`)**, el **catalogo de `87` chasis con evolucion en 5 grados y Sintonizacion**, y el **Compendio Curado de `136` Conjuros** (con reacciones, defensivos, sets exclusivos por clase y estudio externo del Mago).
 
 ---
 
-## 2. Evolucion Universal en 5 Grados y Sintonizacion (`Max 3`)
+## 1. Sistema Tactico de 3 Posiciones sin Cuadricula (`MELEE`, `NEAR`, `FAR`)
 
-Cualquier chasis equipable puede evolucionar de forma determinista mediante `generateEvolvedEquipment`:
+El combate prescinde de casillas o pies y opera sobre **3 bandas simetricas** (`CombatPosition` en `src/core/contracts/actor.ts`):
+1. **`MELEE` (Cuerpo a Cuerpo)**: Combate cerrado de primera linea.
+2. **`NEAR` (Cercano — A Distancia)**: Media distancia tactica (armas de asta, arrojadizas, pistolas, arcos cortos y conos/explosiones cercanas).
+3. **`FAR` (Lejano — A Distancia)**: Larga distancia (arcos largos, ballestas pesadas, mosquetes y conjuros de largo alcance).
 
-1. **`BASE` (Base)**: Materiales comunes (`IRON`, `COMMON_STEEL`, `ASH_WOOD`, `CURED_LEATHER`, `LINEN_CLOTH`, `BRONZE`, `CRYSTAL_GLASS`). Estadisticas base del chasis, sin Sintonizacion.
-2. **`ADVANCED` (Avanzado)**: Materiales raros no magicos (`DEEPFORGE_STEEL`, `ALCHEMICAL_SILVER`, `COLD_IRON`, `PRIMAL_BONE`, `HARDENED_SCALE`, `UMBRAL_SILK`, `LUNAR_STEEL`). Otorga mejoras artesanales no magicas (`+1` ataque/dano, `+1 CD` en canalizadores, `+1 CA` o `+2 Vigor`, y `-1` Carga con `LUNAR_STEEL` o `UMBRAL_SILK`). No requiere Sintonizacion.
-3. **`MAGIC` (Magico)**: Encantado con uno de los `10` tipos de dano elementales/misticos (`+1d4` elemental en armas, resistencia elemental en defensas o `+3 Mana` en anillos/canalizadores). No requiere Sintonizacion.
-4. **`EPIC` (Epico)**: Pieza magica avanzada con nombre propio evocador (`customProperNameKey`), bonificadores multiples (`+2`, `+1d6` elemental, estados al impactar, resistencias y reservas de Vigor/Mana). **Exige Sintonizacion (`1h`, maximo `3` simultaneos)**.
-5. **`LEGENDARY` (Legendario)**:
-   - **Existencia unica por semilla de mundo**: Identificado por `uniqueWorldKey`; el motor impide generar duplicados dentro del mismo mundo (`existingWorldUniqueKeys`).
-   - **Trasfondo narrativo propio**: Incluye `loreHistoryKey` con su historia dentro del mundo oscuro de moralidad gris.
-   - **Poder maximo y Sintonizacion**: Bonificadores cumbre (`+3`, `+1d8` elemental, resistencia y reservas expandidas), restringido a recompensas de misiones supremas y sujeto al limite de **Sintonizacion (`1h`, maximo `3` objetos sintonizados por personaje)**.
-   - Si un personaje equipa un objeto `EPIC` o `LEGENDARY` sin sintonizarlo primero, sus propiedades magicas permanecen latentes e inactivas.
+### 1.1 Alcance de Armas y Regla de Desventaja en Cuerpo a Cuerpo
+- **Cuerpo a cuerpo estandar**: Alcanzan solo `MELEE`.
+- **Armas `REACH` (`HALBERD`) y `THROWN` (`JAVELIN`, `DAGGER`, `HANDAXE`, `SPEAR`, `TRIDENT`)**: Alcanzan `MELEE` y `NEAR` sin sufrir Desventaja cuerpo a cuerpo; `REACH` evita trabazon al retirarse e intercepta avances a `MELEE`.
+- **Armas `RANGED` cortas/medias (`SHORTBOW`, `LIGHT_CROSSBOW`, `HAND_CROSSBOW`, `PISTOL`)**: Alcanzan `MELEE` y `NEAR`, pero sufren **Desventaja** si el objetivo esta en `MELEE` (o si el tirador tiene un enemigo trabado en `MELEE`).
+- **Armas `RANGED` largas (`LONGBOW`, `HEAVY_CROSSBOW`, `MUSKET`)**: Alcanzan `MELEE`, `NEAR` y `FAR`, sufriendo igualmente **Desventaja** cuando disparan en `MELEE`.
 
 ---
 
-## 3. Compendio Curado de Conjuros (`108` Base + `18` Variantes)
+## 2. Maestrias de Armas por Familia, Eleccion Explicita y Descanso Largo
 
-Definido en `src/rules/spells/index.ts` para las **10 clases usuarias de Mana**:
-- **6 Misticas (`MAGE`, `PRIEST`, `SORCERER`, `WARLOCK`, `SUMMONER`, `DRUID`)**: Rangos `0` a `V`.
-- **4 Hibridas (`PALADIN`, `RANGER`, `SHAMAN`, `BARD`)**: Rangos `0` a `III` (mas **Secretos Magicos** del Bardo en Nivel 10+, que permite aprender hasta `2` conjuros de cualquier lista dentro de su rango maximo `<= III`).
+Definidas en `src/rules/damage-and-weapons/index.ts` y `src/rules/actor/index.ts`:
+- **Competencia != Maestria**: Ser competente con un arma **nunca** activa su Maestria por si solo.
+- **Sin autorrelleno para el jugador**: Al crear un `PROTAGONIST` o subir de nivel, las ranuras de Maestria permanecen vacias hasta que el jugador elige explicitamente que familias dominar (`defaultWeaponMasteryTemplates` se aplica solo a `NPC`s).
+- **Herencia por familia (`templateId`)**: Elegir una familia (ej. `DAGGER`) otorga su Maestria a **todas las dagas del juego**, desde un chasis `BASE` hasta un artefacto `LEGENDARY`.
+- **Cambio tras Descanso Largo (`8h` / Trance `4h`)**: Al completar `LONG_REST`, el personaje puede reemplazar `1` familia de arma dominada por otra competente (`retrainWeaponMastery`).
+- **Adaptacion espacial de Maestrias**:
+  - `PUSH`: Desplaza al enemigo `1` banda hacia atras (`MELEE -> NEAR`, `NEAR -> FAR`).
+  - `SLOW`: Bloquea el cambio normal de banda del objetivo en su siguiente turno (`slowedPositionLock`), salvo que gaste su Accion Principal completa o un conjuro de reposicionamiento.
+  - `CLEAVE`: Ejecuta el barrido secundario contra otro enemigo en `MELEE`.
 
-### 3.1 Distribucion por Rango
-- **Rango `0` (Trucos — `0 Mana`, `6s`)**: `18` conjuros con escalado automatico de dados en niveles `5`, `11` y `17`.
-- **Rango `I` (`3 Mana` base)**: `22` conjuros ofensivos, curativos, sociales, de invocacion menor y rituales.
-- **Rango `II` (`6 Mana` base)**: `20` conjuros tacticos, movilidad, infiltracion, purificacion y control.
-- **Rango `III` (`10 Mana` base)**: `20` conjuros maestros y cumbre de clases Hibridas.
-- **Rango `IV` (`15 Mana` base)**: `14` conjuros de alta magia mistica y grandes invocaciones (`3 Enlace`).
-- **Rango `V` (`22 Mana` base — Recompensa Exclusiva)**: `14` arcanos supremos.
+---
 
-### 3.2 Regla Inquebrantable de Rango `V` y Variantes
-- **Bloqueo de Rango `V` por progresion**: Todos los conjuros de Rango `V` tienen `acquisitionMode: 'QUEST_OR_FACTION_REWARD'`. Subir a Nivel 17+ otorga la capacidad mistica (`maxSpellRank = 5`), pero **ningun conjuro de Rango `V` puede aprenderse ni lanzarse sin haberlo desbloqueado antes como recompensa de mision compleja, santuario antiguo o faccion** (`UNLOCK_ACTOR_REWARD_SPELL`).
-- **Variantes de Conjuro (`18`)**: Permutan tipo de dano, estado alterado aplicado, dados adicionales o costo de Mana sobre un conjuro base (algunas abiertas a especializacion y otras bloqueadas tras misiones).
+## 3. Catalogo de `87` Chasis, Evolucion en 5 Grados y Sintonizacion (`Max 3`)
+
+- **`87` Chasis base**: `27` armas + `4` canalizadores `FOCUS` + `16` armaduras + `3` escudos + `21` piezas de indumentaria/joyeria + `6` herramientas + `10` consumibles.
+- **5 Grados**: `BASE` -> `ADVANCED` (materiales raros no magicos) -> `MAGIC` (elemental/mistico, sin Sintonizacion) -> `EPIC` (nombre propio, exige Sintonizacion `1h`) -> `LEGENDARY` (existencia unica `1/1` por semilla `uniqueWorldKey` + historia `loreHistoryKey`, exige Sintonizacion `1h`, maximo `3` objetos sintonizados por personaje).
+
+---
+
+## 4. Compendio Curado de `136` Conjuros, Sets Exclusivos y Estudio del Mago
+
+Implementado en `src/rules/spells/index.ts` (`18` Rango `0`, `30` Rango `I`, `28` Rango `II`, `26` Rango `III`, `18` Rango `IV` y `16` Rango `V` + `18` Variantes):
+
+### 4.1 Posicionamiento, Movimiento Libre, Reacciones y Defensivos
+- **Desventaja espacial**: Los trucos y ataques de conjuro a distancia (`SHORT_NEAR` / `LONG_FAR`) sufren **Desventaja** en `MELEE`; en cambio, los conjuros que afectan a **todas las posiciones (`ALL_BANDS`)**, `SELF` o `MELEE_TOUCH` **no sufren Desventaja**.
+- **Conjuros de movimiento libre**: Conjuros como *Paso Brumoso*, *Zancada de Cefiro*, *Paso Reflejo Brumoso* o *Balada del Paso Veloz* desplazan `1` banda gratis ignorando trabazon y `SLOW`; *Puerta Dimensional*, *Permuta de Umbral* o *Senda de las Raices Antiguas* desplazan libremente hasta `2` bandas (`MELEE <-> FAR`).
+- **Conjuros de Reaccion (`REACTION`) y Defensivos**: Incluye `11` conjuros de Reaccion con disparador explicito (`ARCANE_AEGIS`, `ABSORB_ELEMENTS`, `FEATHER_DESCENT`, `HELLFIRE_REBUKE`, `OATH_INTERCEPTION_AEGIS`, `DISTRACTING_GLINT`, `TETHER_AEGIS_TRANSFER`, `REACTIVE_ESSENCE_SHIELD`, `MIST_REFLEX_STEP`, `ANCESTRAL_INTERVENTION`, `COUNTER_WEAVE`, `ARCANE_COUNTER_AEGIS`) y mas de `35` resguardos defensivos.
+
+### 4.2 Sets Exclusivos de las 10 Clases y Regla del Mago (Plan A + Plan C)
+- **Sets Exclusivos (`exclusiveToClass`)**: Cada una de las `10` clases con Mana (`MAGE`, `PRIEST`, `SORCERER`, `WARLOCK`, `SUMMONER`, `DRUID`, `PALADIN`, `RANGER`, `SHAMAN`, `BARD`) posee al menos `4` conjuros exclusivos inaccesibles por subida de nivel para cualquier otra clase (incluyendo *Secretos Magicos* del Bardo, que solo toma conjuros compartidos `<= Rango III`).
+- **Excepcion Erudita del Mago (Plan A + Plan C combinado)**:
+  - Mediante `STUDY_MAGE_EXTERNAL_SPELL`, solo el **`MAGE`** puede estudiar pergaminos, codices o reliquias hallados en el mundo para memorizar **cualquier conjuro de cualquier clase** (incluidos los exclusivos), invirtiendo `2h * max(1, rango)` y superando `Conocimiento Arcano` (`CD = 12 + 2 * rango`).
+  - **Costo aumentado y cero sinergia de Concentracion**: Al lanzar un conjuro que no pertenece a la lista nativa de `MAGE`:
+    1. Paga un **sobrecosto de Mana** (`+1 Mana` en Rangos `0..II`, incluso en trucos; `+2 Mana` en Rangos `III..V`).
+    2. **No aporta carga a `CONCENTRATION`** ni permite gastar `CONCENTRATION` para reducir Mana o subir CD.
+    3. No recibe jamas el lanzamiento gratuito de Nivel 20 (`0 Mana`), y si el conjuro exige `Enlace` (`bondReserveCost`), bloquea `bondReserveCost * 5` de Mana maximo mientras dure la invocacion.
+  - **Rango `V` bloqueado por mision**: Los `16` conjuros de Rango `V` exigen siempre desbloqueo previo via `QUEST_OR_FACTION_REWARD`.

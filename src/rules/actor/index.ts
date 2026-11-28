@@ -8,6 +8,7 @@ import {
   type AttributeGenerationMethod,
   type CheckCategory,
   type ClassId,
+  type CombatPosition,
   type CommandRegistry,
   CommandRejectedError,
   type D20CheckResult,
@@ -49,6 +50,8 @@ import {
 import { createAppliedCondition, getConditionDefinition } from '../conditions/index.js';
 import {
   type DamageMitigationProfile,
+  getCombatBandDistance,
+  hasMasteredWeaponFamily,
   isWeaponProficientForClass,
   resolveDamageMitigation,
 } from '../damage-and-weapons/index.js';
@@ -74,6 +77,7 @@ import {
 import {
   learnSpellForActor,
   resolveActorSpellCast,
+  studyExternalSpellForMage,
   unlockRewardSpellForActor,
 } from '../spells/index.js';
 
@@ -89,6 +93,7 @@ export interface CreateActorInput {
   readonly classId: ClassId;
   readonly subclassOrPactId?: string | null;
   readonly level?: number;
+  readonly combatPosition?: CombatPosition;
   readonly baseAttributes: AbilityScores;
   readonly chosenRacialAttributes?: readonly AbilityId[];
   readonly attributeMethod: AttributeGenerationMethod;
@@ -234,6 +239,7 @@ function computeHpMaxForLevel(
 function resolveValidatedWeaponMasteries(
   classId: ClassId,
   maxSlots: number,
+  actorKind: ActorKind,
   explicitMasteries?: readonly string[],
 ): readonly string[] {
   const classDef = getClassDefinition(classId);
@@ -248,7 +254,8 @@ function resolveValidatedWeaponMasteries(
   }
 
   if (explicitMasteries === undefined) {
-    return classDef.defaultWeaponMasteryTemplates.slice(0, maxSlots);
+    // Eliminate silent auto-fill for players; preserve preset defaults strictly for NPCs
+    return actorKind === 'NPC' ? classDef.defaultWeaponMasteryTemplates.slice(0, maxSlots) : [];
   }
 
   const unique = new Set(explicitMasteries);
@@ -375,11 +382,13 @@ export function createActor(input: CreateActorInput): ActorState {
       ? [...input.skillExpertise]
       : skillList.slice(0, classDef.initialExpertiseCount);
 
+  const actorKind: ActorKind = input.kind ?? 'PROTAGONIST';
   const prog = getClassProgressionAtLevel(input.classId, level, subclassOrPactId);
   const totalMasterySlots = prog.weaponMasterySlots + featBonusMasterySlots;
   const weaponMasteries = resolveValidatedWeaponMasteries(
     input.classId,
     totalMasterySlots,
+    actorKind,
     input.weaponMasteries,
   );
 
@@ -422,7 +431,7 @@ export function createActor(input: CreateActorInput): ActorState {
   return {
     id,
     name,
-    kind: input.kind ?? 'PROTAGONIST',
+    kind: actorKind,
     ownerActorId: input.ownerActorId ?? null,
     raceCategory: raceDef.category,
     raceId: input.raceId,
@@ -430,6 +439,7 @@ export function createActor(input: CreateActorInput): ActorState {
     subclassOrPactId,
     level,
     experiencePoints: XP_THRESHOLD_BY_LEVEL[level] ?? 0,
+    combatPosition: input.combatPosition ?? 'MELEE',
     baseAttributes: { ...input.baseAttributes },
     chosenRacialAttributes,
     attributeMethod: input.attributeMethod,
@@ -453,6 +463,7 @@ export function createActor(input: CreateActorInput): ActorState {
       suppressedRegenUntilSecond: null,
       vexAdvantageTargetId: null,
       sappedNextAttackDisadvantage: false,
+      slowedPositionLock: false,
     },
     vitality: {
       hpCurrent: hpBaseMax,
@@ -476,11 +487,85 @@ export function assignActorWeaponMasteries(
   const validated = resolveValidatedWeaponMasteries(
     actor.classId,
     sheet.weaponMasterySlots,
+    actor.kind,
     templateIds,
   );
   return {
     ...actor,
     weaponMasteries: validated,
+  };
+}
+
+export function hasActorMasteredWeapon(actor: ActorState, weapon: InventoryItem): boolean {
+  const sheet = computeActorSheet(actor);
+  const classDef = getClassDefinition(actor.classId);
+  return hasMasteredWeaponFamily(
+    weapon,
+    sheet.activeWeaponMasteries,
+    classDef.weaponProficiencyRule,
+  );
+}
+
+export function retrainActorWeaponMasteryOnLongRest(
+  actor: ActorState,
+  replaceTemplateId: string,
+  withTemplateId: string,
+): ActorState {
+  if (!actor.weaponMasteries.includes(replaceTemplateId)) {
+    throw new CommandRejectedError(
+      'INVALID_COMMAND_PAYLOAD',
+      `error.weapon_mastery.not_currently_mastered:${replaceTemplateId}`,
+    );
+  }
+  if (replaceTemplateId === withTemplateId) {
+    return actor;
+  }
+  const nextList = actor.weaponMasteries.map((tpl) =>
+    tpl === replaceTemplateId ? withTemplateId : tpl,
+  );
+  return assignActorWeaponMasteries(actor, nextList);
+}
+
+export function moveActorCombatPosition(
+  actor: ActorState,
+  targetPosition: CombatPosition,
+  options?: {
+    readonly viaFreeSpellReposition?: boolean;
+    readonly maxBandsAllowed?: 1 | 2;
+    readonly spendFullMainActionWhenSlowed?: boolean;
+  },
+): ActorState {
+  if (actor.vitality.lifeState === 'DEAD') {
+    throw new CommandRejectedError('ACTOR_DEAD', `error.actor.dead:${actor.id}`);
+  }
+  if (actor.combatPosition === targetPosition) {
+    return actor;
+  }
+
+  const dist = getCombatBandDistance(actor.combatPosition, targetPosition);
+  const maxAllowed = options?.viaFreeSpellReposition === true ? (options.maxBandsAllowed ?? 1) : 1;
+  if (dist > maxAllowed) {
+    throw new CommandRejectedError(
+      'INVALID_COMMAND_PAYLOAD',
+      `error.position.too_far_in_single_move:${dist}`,
+    );
+  }
+
+  if (
+    actor.activeClassStates.slowedPositionLock &&
+    options?.viaFreeSpellReposition !== true &&
+    options?.spendFullMainActionWhenSlowed !== true
+  ) {
+    throw new CommandRejectedError('INVALID_COMMAND_PAYLOAD', 'error.position.locked_by_slow');
+  }
+
+  return {
+    ...actor,
+    combatPosition: targetPosition,
+    activeClassStates: {
+      ...actor.activeClassStates,
+      slowedPositionLock: false,
+    },
   };
 }
 
@@ -1200,6 +1285,7 @@ export function healActor(actor: ActorState, amount: number): ActorState {
 export interface LevelAdvancementChoice {
   readonly abilityIncreases?: Partial<Record<AbilityId, number>>;
   readonly featId?: string;
+  readonly addedWeaponMasteries?: readonly string[];
 }
 
 export function awardActorExperience(
@@ -1222,10 +1308,14 @@ export function awardActorExperience(
 
   let updatedBaseAttrs = { ...actor.baseAttributes };
   const updatedFeats = [...actor.feats];
+  const explicitAddedMasteries: string[] = [];
 
   for (let lvl = actor.level + 1; lvl <= targetLevel; lvl += 1) {
+    const choice = milestoneChoicesByLevel?.[lvl];
+    if (choice?.addedWeaponMasteries !== undefined) {
+      explicitAddedMasteries.push(...choice.addedWeaponMasteries);
+    }
     if ((ASI_OR_FEAT_LEVELS as readonly number[]).includes(lvl)) {
-      const choice = milestoneChoicesByLevel?.[lvl];
       if (choice?.featId !== undefined) {
         if (FEAT_CATALOG[choice.featId] === undefined) {
           throw new CommandRejectedError(
@@ -1263,15 +1353,25 @@ export function awardActorExperience(
   };
   const nextSheet = computeActorSheet(tempActor);
 
-  // Auto-fill newly unlocked Weapon Mastery slots with class defaults if unchosen
-  const expandedMasteries = [...actor.weaponMasteries];
-  for (const candidate of classDef.defaultWeaponMasteryTemplates) {
-    if (expandedMasteries.length >= nextSheet.weaponMasterySlots) {
-      break;
+  let expandedMasteries: readonly string[] = [...actor.weaponMasteries];
+  if (explicitAddedMasteries.length > 0) {
+    expandedMasteries = resolveValidatedWeaponMasteries(
+      actor.classId,
+      nextSheet.weaponMasterySlots,
+      actor.kind,
+      [...actor.weaponMasteries, ...explicitAddedMasteries],
+    );
+  } else if (actor.kind === 'NPC') {
+    const npcMasteries = [...actor.weaponMasteries];
+    for (const candidate of classDef.defaultWeaponMasteryTemplates) {
+      if (npcMasteries.length >= nextSheet.weaponMasterySlots) {
+        break;
+      }
+      if (!npcMasteries.includes(candidate)) {
+        npcMasteries.push(candidate);
+      }
     }
-    if (!expandedMasteries.includes(candidate)) {
-      expandedMasteries.push(candidate);
-    }
+    expandedMasteries = npcMasteries;
   }
 
   const hpGain = Math.max(0, nextSheet.maxHp - sheet.maxHp);
@@ -1323,6 +1423,12 @@ export function awardActorExperience(
 export function performActorRest(
   actor: ActorState,
   restKind: 'SHORT_REST' | 'TRANCE' | 'LONG_REST',
+  options?: {
+    readonly retrainWeaponMastery?: {
+      readonly replaceTemplateId: string;
+      readonly withTemplateId: string;
+    };
+  },
 ): ActorState {
   if (actor.vitality.lifeState === 'DEAD') {
     throw new CommandRejectedError('ACTOR_DEAD', `error.actor.dead:${actor.id}`);
@@ -1333,26 +1439,47 @@ export function performActorRest(
   }
 
   const effectiveRest = restKind === 'TRANCE' ? 'LONG_REST' : restKind;
-  const raceDef = getRaceDefinition(actor.raceId);
-  const nextResources = recoverDualResourcesOnRest(actor, sheet.effectiveAttributes, effectiveRest);
+  if (options?.retrainWeaponMastery !== undefined && effectiveRest !== 'LONG_REST') {
+    throw new CommandRejectedError(
+      'INVALID_COMMAND_PAYLOAD',
+      'error.weapon_mastery.retrain_requires_long_rest',
+    );
+  }
+
+  const workingActor =
+    options?.retrainWeaponMastery !== undefined
+      ? retrainActorWeaponMasteryOnLongRest(
+          actor,
+          options.retrainWeaponMastery.replaceTemplateId,
+          options.retrainWeaponMastery.withTemplateId,
+        )
+      : actor;
+
+  const raceDef = getRaceDefinition(workingActor.raceId);
+  const nextResources = recoverDualResourcesOnRest(
+    workingActor,
+    sheet.effectiveAttributes,
+    effectiveRest,
+  );
 
   if (effectiveRest === 'LONG_REST') {
-    const cleanedConditions = actor.conditions.filter(
+    const cleanedConditions = workingActor.conditions.filter(
       (c) => c.conditionId !== 'WOUNDED' && c.conditionId !== 'AGONY' && c.conditionId !== 'PRONE',
     );
     return {
-      ...actor,
+      ...workingActor,
       conditions: cleanedConditions,
       racialTraitUses: {},
       activeClassStates: {
-        ...actor.activeClassStates,
+        ...workingActor.activeClassStates,
         furyActive: false,
         vexAdvantageTargetId: null,
         sappedNextAttackDisadvantage: false,
+        slowedPositionLock: false,
       },
       classResources: nextResources,
       vitality: {
-        ...actor.vitality,
+        ...workingActor.vitality,
         hpCurrent: sheet.maxHp,
         lifeState: 'ALIVE',
         deathSaves: { successes: 0, failures: 0 },
@@ -1362,10 +1489,11 @@ export function performActorRest(
 
   const trollBonus =
     raceDef.shortRestBonusHpPerLevel > 0
-      ? actor.level * raceDef.shortRestBonusHpPerLevel + Math.max(0, sheet.abilityModifiers.CON)
+      ? workingActor.level * raceDef.shortRestBonusHpPerLevel +
+        Math.max(0, sheet.abilityModifiers.CON)
       : 0;
   const baseShortRestHeal = Math.max(1, Math.floor(sheet.maxHp * 0.25)) + trollBonus;
-  const healed = healActor(actor, baseShortRestHeal);
+  const healed = healActor(workingActor, baseShortRestHeal);
 
   return {
     ...healed,
@@ -1536,6 +1664,39 @@ export type CastActorSpellCommand = GameCommand<
     readonly spellId: string;
     readonly asRitual?: boolean;
     readonly variantId?: string;
+    readonly repositionToBand?: CombatPosition;
+    readonly spendMageConcentrationForManaDiscount?: number;
+    readonly spendMageConcentrationForDcBoost?: number;
+  }
+>;
+
+export type MoveActorPositionCommand = GameCommand<
+  'MOVE_ACTOR_POSITION',
+  {
+    readonly actorId: string;
+    readonly targetPosition: CombatPosition;
+    readonly spendFullMainActionWhenSlowed?: boolean;
+  }
+>;
+
+export type PerformActorRestCommand = GameCommand<
+  'PERFORM_ACTOR_REST',
+  {
+    readonly actorId: string;
+    readonly restKind: 'SHORT_REST' | 'TRANCE' | 'LONG_REST';
+    readonly retrainWeaponMastery?: {
+      readonly replaceTemplateId: string;
+      readonly withTemplateId: string;
+    };
+  }
+>;
+
+export type StudyMageExternalSpellCommand = GameCommand<
+  'STUDY_MAGE_EXTERNAL_SPELL',
+  {
+    readonly actorId: string;
+    readonly spellId: string;
+    readonly hasScrollOrTomeSource?: boolean;
   }
 >;
 
@@ -2015,12 +2176,78 @@ export function registerActorCommands(registry: CommandRegistry): CommandRegistr
     const outcome = resolveActorSpellCast(actor, cmd.payload.spellId, {
       ...(cmd.payload.asRitual !== undefined ? { asRitual: cmd.payload.asRitual } : {}),
       ...(cmd.payload.variantId !== undefined ? { variantId: cmd.payload.variantId } : {}),
+      ...(cmd.payload.repositionToBand !== undefined
+        ? { repositionToBand: cmd.payload.repositionToBand }
+        : {}),
+      ...(cmd.payload.spendMageConcentrationForManaDiscount !== undefined
+        ? {
+            spendMageConcentrationForManaDiscount:
+              cmd.payload.spendMageConcentrationForManaDiscount,
+          }
+        : {}),
+      ...(cmd.payload.spendMageConcentrationForDcBoost !== undefined
+        ? { spendMageConcentrationForDcBoost: cmd.payload.spendMageConcentrationForDcBoost }
+        : {}),
       blockedActionTags: sheet.blockedActionTags,
     });
     ctx.setActor(outcome.actor);
     if (ctx.getCombatRound() === null && outcome.durationSeconds > 0) {
       ctx.advanceTime(outcome.durationSeconds, `cast_spell:${cmd.payload.spellId}`);
     }
+  });
+
+  registry.register<MoveActorPositionCommand>('MOVE_ACTOR_POSITION', (ctx, cmd) => {
+    const actor = ctx.getActor(cmd.payload.actorId);
+    const moved = moveActorCombatPosition(actor, cmd.payload.targetPosition, {
+      ...(cmd.payload.spendFullMainActionWhenSlowed !== undefined
+        ? { spendFullMainActionWhenSlowed: cmd.payload.spendFullMainActionWhenSlowed }
+        : {}),
+    });
+    ctx.setActor(moved);
+  });
+
+  registry.register<PerformActorRestCommand>('PERFORM_ACTOR_REST', (ctx, cmd) => {
+    if (ctx.getCombatRound() !== null) {
+      throw new CommandRejectedError('COMBAT_STATE_CONFLICT', 'error.rest.cannot_rest_in_combat');
+    }
+    const actor = ctx.getActor(cmd.payload.actorId);
+    const rested = performActorRest(
+      actor,
+      cmd.payload.restKind,
+      cmd.payload.retrainWeaponMastery !== undefined
+        ? { retrainWeaponMastery: cmd.payload.retrainWeaponMastery }
+        : undefined,
+    );
+    ctx.setActor(rested);
+    const restSeconds =
+      cmd.payload.restKind === 'SHORT_REST'
+        ? TIME_SECONDS.SHORT_REST
+        : cmd.payload.restKind === 'TRANCE'
+          ? TIME_SECONDS.TRANCE
+          : TIME_SECONDS.LONG_REST;
+    ctx.advanceTime(restSeconds, `rest:${cmd.payload.restKind.toLowerCase()}`);
+  });
+
+  registry.register<StudyMageExternalSpellCommand>('STUDY_MAGE_EXTERNAL_SPELL', (ctx, cmd) => {
+    if (ctx.getCombatRound() !== null) {
+      throw new CommandRejectedError('COMBAT_STATE_CONFLICT', 'error.spell.cannot_study_in_combat');
+    }
+    const actor = ctx.getActor(cmd.payload.actorId);
+    const sheet = computeActorSheet(actor);
+    const res = studyExternalSpellForMage(ctx.getRng('dice'), actor, cmd.payload.spellId, {
+      ...(cmd.payload.hasScrollOrTomeSource !== undefined
+        ? { hasScrollOrTomeSource: cmd.payload.hasScrollOrTomeSource }
+        : {}),
+      effectiveIntScore: sheet.effectiveAttributes.INT,
+    });
+    ctx.setActor(res.actor);
+    ctx.emitEvent({
+      type: 'DICE_CHECK_ROLLED',
+      checkKey: `study_spell:${cmd.payload.spellId}`,
+      category: 'SKILL_CHECK',
+      result: res.checkResult,
+    });
+    ctx.advanceTime(res.studyDurationSeconds, `study_spell:${cmd.payload.spellId}`);
   });
 
   registry.register<ApplyActorConditionCommand>('APPLY_ACTOR_CONDITION', (ctx, cmd) => {

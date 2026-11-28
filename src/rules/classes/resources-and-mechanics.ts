@@ -363,6 +363,8 @@ export function castMageSpellWithConcentration(
     readonly spendConcentrationForManaDiscount?: number;
     readonly spendConcentrationForDcBoost?: number;
     readonly asRitual?: boolean;
+    readonly isNativeMageSpell?: boolean;
+    readonly isHealingSpell?: boolean;
   },
 ): { readonly actor: ActorState; readonly manaSpent: number; readonly spellDcBonus: number } {
   if (actor.classId !== 'MAGE') {
@@ -373,9 +375,18 @@ export function castMageSpellWithConcentration(
     throw new CommandRejectedError('INVALID_COMMAND_PAYLOAD', 'error.spell.rank_locked');
   }
 
+  const isNative = options?.isNativeMageSpell !== false;
+  const isHealing = options?.isHealingSpell === true;
   const discountPts = options?.spendConcentrationForManaDiscount ?? 0;
   const dcPts = options?.spendConcentrationForDcBoost ?? 0;
   const totalConcSpent = discountPts + dcPts;
+
+  if (!isNative && totalConcSpent > 0) {
+    throw new CommandRejectedError(
+      'INVALID_COMMAND_PAYLOAD',
+      'error.mage.concentration_requires_native_spell',
+    );
+  }
 
   if (totalConcSpent > actor.classResources.secondary.current) {
     throw new CommandRejectedError(
@@ -384,13 +395,15 @@ export function castMageSpellWithConcentration(
     );
   }
 
-  const manaCost =
-    actor.level >= 20 && (rank === 1 || rank === 2)
-      ? 0
-      : calculateSpellManaCost(rank, {
-          ...(options?.asRitual !== undefined ? { asRitual: options.asRitual } : {}),
-          concentrationDiscount: discountPts * 2,
-        });
+  const crossClassSurcharge = isNative ? 0 : rank >= 3 ? 2 : 1;
+  const archmageFree = isNative && !isHealing && actor.level >= 20 && (rank === 1 || rank === 2);
+
+  const manaCost = archmageFree
+    ? 0
+    : calculateSpellManaCost(rank, {
+        ...(options?.asRitual !== undefined ? { asRitual: options.asRitual } : {}),
+        concentrationDiscount: discountPts * 2,
+      }) + crossClassSurcharge;
 
   if (manaCost > actor.classResources.primary.current) {
     throw new CommandRejectedError('INSUFFICIENT_RESOURCE', 'error.resource.insufficient:MANA');
@@ -400,7 +413,8 @@ export function castMageSpellWithConcentration(
     actor.classResources.primary,
     actor.classResources.primary.current - manaCost,
   );
-  const concGainFromCantrip = rank === 0 ? 1 : 0;
+  // Non-Mage studied spells never charge Concentration
+  const concGainFromCantrip = isNative && rank === 0 ? 1 : 0;
   const nextSecondary = clampPoolToAvailable(
     actor.classResources.secondary,
     actor.classResources.secondary.current - totalConcSpent + concGainFromCantrip,

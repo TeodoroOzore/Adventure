@@ -52,6 +52,11 @@
     "TOPPLE": "Derribar",
     "VEX": "Hostigar"
   },
+  "combatPositions": {
+    "MELEE": "Cuerpo a Cuerpo",
+    "NEAR": "Cercano",
+    "FAR": "Lejano"
+  },
   "classResources": {
     "VIGOR": "Vigor",
     "MANA": "Maná",

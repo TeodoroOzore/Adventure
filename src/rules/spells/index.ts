@@ -3,15 +3,27 @@ import {
   type ActorState,
   type ClassId,
   type ClassResourceState,
+  type CombatPosition,
   CommandRejectedError,
+  type D20CheckResult,
   type DamageType,
+  type RngCursor,
   SPELL_ACQUISITION_MODES,
+  SPELL_AREA_PATTERNS,
+  SPELL_CASTING_TIMES,
+  SPELL_RANGE_MODES,
   SPELL_TRADITIONS,
   type SpellAcquisitionMode,
+  type SpellAreaPattern,
+  type SpellCastingTime,
+  type SpellRangeMode,
   type SpellTradition,
   TIME_SECONDS,
 } from '../../core/index.js';
+import { SKILL_GOVERNING_ABILITY, calculateProficiencyBonus } from '../attributes/index.js';
 import { getClassDefinition, getClassProgressionAtLevel } from '../classes/index.js';
+import { getCombatBandDistance, resolveEffectiveCombatBand } from '../damage-and-weapons/index.js';
+import { calculateAbilityModifier, rollD20Check } from '../dice/index.js';
 import {
   type SpellRank,
   calculateSpellManaCost,
@@ -20,8 +32,14 @@ import {
 
 export {
   SPELL_ACQUISITION_MODES,
+  SPELL_AREA_PATTERNS,
+  SPELL_CASTING_TIMES,
+  SPELL_RANGE_MODES,
   SPELL_TRADITIONS,
   type SpellAcquisitionMode,
+  type SpellAreaPattern,
+  type SpellCastingTime,
+  type SpellRangeMode,
   type SpellTradition,
 };
 
@@ -33,6 +51,17 @@ export const SPELL_RESOLUTION_MODES = [
   'SUMMON_ENTITY',
 ] as const;
 export type SpellResolutionMode = (typeof SPELL_RESOLUTION_MODES)[number];
+
+export const SPELL_REACTION_TRIGGERS = [
+  'ON_HIT_BY_ATTACK',
+  'ON_ENEMY_SPELL_CAST',
+  'ON_ELEMENTAL_DAMAGE_TAKEN',
+  'ON_DAMAGED_BY_ENEMY',
+  'ON_ALLY_TARGETED',
+  'ON_FALLING_OR_FORCED_MOVE',
+  'ON_ENEMY_ENTERS_MELEE',
+] as const;
+export type SpellReactionTrigger = (typeof SPELL_REACTION_TRIGGERS)[number];
 
 export const SPELLCASTING_CLASS_IDS = [
   'MAGE',
@@ -55,7 +84,14 @@ export interface SpellDefinition {
   readonly rank: SpellRank;
   readonly tradition: SpellTradition;
   readonly allowedClasses: readonly SpellcastingClassId[];
+  readonly exclusiveToClass: SpellcastingClassId | null;
   readonly acquisitionMode: SpellAcquisitionMode;
+  readonly castingTime: SpellCastingTime;
+  readonly reactionTrigger: SpellReactionTrigger | null;
+  readonly rangeMode: SpellRangeMode;
+  readonly areaPattern: SpellAreaPattern;
+  readonly grantsFreeRepositionBands: 0 | 1 | 2;
+  readonly isDefensiveWard: boolean;
   readonly resolutionMode: SpellResolutionMode;
   readonly savingThrowAbility: AbilityId | null;
   readonly damageType: DamageType | null;
@@ -86,6 +122,13 @@ interface CompactSpellSeed {
   readonly rank: SpellRank;
   readonly tradition: SpellTradition;
   readonly classes: readonly SpellcastingClassId[];
+  readonly exclusive?: SpellcastingClassId;
+  readonly time?: SpellCastingTime;
+  readonly trigger?: SpellReactionTrigger;
+  readonly range: SpellRangeMode;
+  readonly area?: SpellAreaPattern;
+  readonly reposition?: 0 | 1 | 2;
+  readonly defensive?: boolean;
   readonly mode: SpellResolutionMode;
   readonly save?: AbilityId;
   readonly dmg?: DamageType;
@@ -99,6 +142,8 @@ interface CompactSpellSeed {
 }
 
 function defineSpell(seed: CompactSpellSeed): SpellDefinition {
+  const exclusive =
+    seed.exclusive ?? (seed.classes.length === 1 ? (seed.classes[0] ?? null) : null);
   return {
     id: seed.id,
     nameKey: `spell.${seed.slug}.name`,
@@ -106,7 +151,15 @@ function defineSpell(seed: CompactSpellSeed): SpellDefinition {
     rank: seed.rank,
     tradition: seed.tradition,
     allowedClasses: seed.classes,
+    exclusiveToClass: exclusive,
     acquisitionMode: seed.rank === 5 ? 'QUEST_OR_FACTION_REWARD' : 'LEVEL_PROGRESSION',
+    castingTime: seed.time ?? 'ACTION',
+    reactionTrigger: seed.trigger ?? null,
+    rangeMode: seed.range,
+    areaPattern:
+      seed.area ?? (seed.reposition !== undefined && seed.reposition > 0 ? 'REPOSITION' : 'SINGLE'),
+    grantsFreeRepositionBands: seed.reposition ?? 0,
+    isDefensiveWard: seed.defensive ?? false,
     resolutionMode: seed.mode,
     savingThrowAbility: seed.save ?? null,
     damageType: seed.dmg ?? null,
@@ -123,7 +176,7 @@ function defineSpell(seed: CompactSpellSeed): SpellDefinition {
 
 const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
   // =========================================================================
-  // RANK 0 — CANTRIPS / TRUCOS (18 Spells | 0 Mana, 6s)
+  // RANK 0 — CANTRIPS / TRUCOS (18 Spells | 0 Mana native, +1 Mana if cross-studied)
   // =========================================================================
   {
     id: 'FIRE_BOLT',
@@ -131,6 +184,7 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 0,
     tradition: 'EVOCATION',
     classes: ['MAGE', 'SORCERER'],
+    range: 'LONG_FAR',
     mode: 'SPELL_ATTACK',
     dmg: 'FIRE',
     dice: [1, 10],
@@ -141,6 +195,7 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 0,
     tradition: 'EVOCATION',
     classes: ['MAGE', 'SORCERER', 'DRUID'],
+    range: 'SHORT_NEAR',
     mode: 'SPELL_ATTACK',
     dmg: 'COLD',
     dice: [1, 8],
@@ -151,6 +206,7 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 0,
     tradition: 'EVOCATION',
     classes: ['MAGE', 'SORCERER', 'SHAMAN'],
+    range: 'MELEE_TOUCH',
     mode: 'SPELL_ATTACK',
     dmg: 'LIGHTNING',
     dice: [1, 8],
@@ -161,6 +217,8 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 0,
     tradition: 'CONJURATION',
     classes: ['MAGE', 'SORCERER', 'SUMMONER'],
+    range: 'SHORT_NEAR',
+    area: 'CLEAVE_2',
     mode: 'SAVING_THROW',
     save: 'DEX',
     dmg: 'ACID',
@@ -171,7 +229,9 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     slug: 'arcane_discharge',
     rank: 0,
     tradition: 'EVOCATION',
-    classes: ['WARLOCK', 'MAGE', 'SUMMONER'],
+    classes: ['WARLOCK'],
+    exclusive: 'WARLOCK',
+    range: 'LONG_FAR',
     mode: 'SPELL_ATTACK',
     dmg: 'ARCANE',
     dice: [1, 10],
@@ -182,6 +242,7 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 0,
     tradition: 'EVOCATION',
     classes: ['PRIEST', 'PALADIN'],
+    range: 'SHORT_NEAR',
     mode: 'SAVING_THROW',
     save: 'DEX',
     dmg: 'RADIANT',
@@ -193,6 +254,7 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 0,
     tradition: 'NECROMANCY',
     classes: ['PRIEST', 'WARLOCK'],
+    range: 'SHORT_NEAR',
     mode: 'SAVING_THROW',
     save: 'WIS',
     dmg: 'NECROTIC',
@@ -204,6 +266,8 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 0,
     tradition: 'ENCHANTMENT',
     classes: ['BARD'],
+    exclusive: 'BARD',
+    range: 'SHORT_NEAR',
     mode: 'SAVING_THROW',
     save: 'WIS',
     dmg: 'PSYCHIC',
@@ -216,6 +280,7 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 0,
     tradition: 'PRIMAL',
     classes: ['DRUID', 'RANGER', 'SHAMAN'],
+    range: 'SHORT_NEAR',
     mode: 'SPELL_ATTACK',
     dmg: 'PIERCING',
     dice: [1, 6],
@@ -226,6 +291,8 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 0,
     tradition: 'EVOCATION',
     classes: ['DRUID', 'SHAMAN', 'SORCERER', 'BARD'],
+    range: 'ALL_BANDS',
+    area: 'CONE_MELEE',
     mode: 'SAVING_THROW',
     save: 'CON',
     dmg: 'THUNDER',
@@ -237,6 +304,7 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 0,
     tradition: 'CONJURATION',
     classes: ['DRUID', 'WARLOCK', 'SORCERER'],
+    range: 'MELEE_TOUCH',
     mode: 'SAVING_THROW',
     save: 'CON',
     dmg: 'POISON',
@@ -248,6 +316,7 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 0,
     tradition: 'CONJURATION',
     classes: ['MAGE', 'SORCERER', 'WARLOCK', 'BARD', 'SUMMONER'],
+    range: 'SHORT_NEAR',
     mode: 'AUTOMATIC_UTILITY',
   },
   {
@@ -256,6 +325,7 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 0,
     tradition: 'EVOCATION',
     classes: ['MAGE', 'PRIEST', 'BARD', 'SORCERER', 'PALADIN'],
+    range: 'MELEE_TOUCH',
     mode: 'AUTOMATIC_UTILITY',
   },
   {
@@ -264,6 +334,7 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 0,
     tradition: 'DIVINATION',
     classes: ['PRIEST', 'DRUID', 'SHAMAN'],
+    range: 'MELEE_TOUCH',
     mode: 'AUTOMATIC_UTILITY',
     conc: true,
   },
@@ -273,6 +344,7 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 0,
     tradition: 'NECROMANCY',
     classes: ['PRIEST', 'DRUID', 'SHAMAN', 'PALADIN'],
+    range: 'MELEE_TOUCH',
     mode: 'HEALING',
     cures: ['AGONY'],
   },
@@ -282,6 +354,7 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 0,
     tradition: 'ENCHANTMENT',
     classes: ['MAGE', 'SORCERER', 'BARD', 'WARLOCK'],
+    range: 'SHORT_NEAR',
     mode: 'AUTOMATIC_UTILITY',
   },
   {
@@ -290,6 +363,7 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 0,
     tradition: 'PRIMAL',
     classes: ['DRUID', 'RANGER', 'SHAMAN'],
+    range: 'SHORT_NEAR',
     mode: 'AUTOMATIC_UTILITY',
   },
   {
@@ -297,14 +371,16 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     slug: 'tether_pulse',
     rank: 0,
     tradition: 'CONJURATION',
-    classes: ['SUMMONER', 'WARLOCK'],
+    classes: ['SUMMONER'],
+    exclusive: 'SUMMONER',
+    range: 'SHORT_NEAR',
     mode: 'SPELL_ATTACK',
     dmg: 'PSYCHIC',
     dice: [1, 8],
   },
 
   // =========================================================================
-  // RANK I — INITIATE SPELLS (22 Spells | 3 Mana Base)
+  // RANK I — INITIATE, DEFENSIVE & REACTION SPELLS (30 Spells | 3 Mana Base)
   // =========================================================================
   {
     id: 'ARCANE_DARTS',
@@ -312,6 +388,7 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 1,
     tradition: 'EVOCATION',
     classes: ['MAGE', 'SORCERER'],
+    range: 'ALL_BANDS',
     mode: 'AUTOMATIC_UTILITY',
     dmg: 'ARCANE',
     dice: [3, 4],
@@ -322,6 +399,8 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 1,
     tradition: 'EVOCATION',
     classes: ['MAGE', 'SORCERER', 'SHAMAN'],
+    range: 'MELEE_TOUCH',
+    area: 'CONE_MELEE',
     mode: 'SAVING_THROW',
     save: 'DEX',
     dmg: 'FIRE',
@@ -334,6 +413,8 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 1,
     tradition: 'EVOCATION',
     classes: ['MAGE', 'SORCERER', 'DRUID', 'SHAMAN', 'BARD'],
+    range: 'MELEE_TOUCH',
+    area: 'CONE_MELEE',
     mode: 'SAVING_THROW',
     save: 'CON',
     dmg: 'THUNDER',
@@ -346,6 +427,8 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 1,
     tradition: 'CONJURATION',
     classes: ['MAGE', 'SORCERER', 'DRUID'],
+    range: 'SHORT_NEAR',
+    area: 'BAND_BLAST',
     mode: 'SPELL_ATTACK',
     dmg: 'COLD',
     dice: [2, 8],
@@ -356,6 +439,35 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 1,
     tradition: 'ABJURATION',
     classes: ['MAGE', 'SORCERER', 'SUMMONER'],
+    time: 'REACTION',
+    trigger: 'ON_HIT_BY_ATTACK',
+    range: 'SELF',
+    defensive: true,
+    mode: 'AUTOMATIC_UTILITY',
+  },
+  {
+    id: 'ABSORB_ELEMENTS',
+    slug: 'absorb_elements',
+    rank: 1,
+    tradition: 'ABJURATION',
+    classes: ['MAGE', 'SORCERER', 'DRUID', 'RANGER', 'SHAMAN'],
+    time: 'REACTION',
+    trigger: 'ON_ELEMENTAL_DAMAGE_TAKEN',
+    range: 'SELF',
+    defensive: true,
+    mode: 'AUTOMATIC_UTILITY',
+    dice: [1, 6],
+  },
+  {
+    id: 'FEATHER_DESCENT',
+    slug: 'feather_descent',
+    rank: 1,
+    tradition: 'TRANSMUTATION',
+    classes: ['MAGE', 'SORCERER', 'BARD'],
+    time: 'REACTION',
+    trigger: 'ON_FALLING_OR_FORCED_MOVE',
+    range: 'ALL_BANDS',
+    defensive: true,
     mode: 'AUTOMATIC_UTILITY',
   },
   {
@@ -364,7 +476,33 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 1,
     tradition: 'ABJURATION',
     classes: ['MAGE', 'SORCERER', 'SUMMONER', 'WARLOCK'],
+    range: 'SELF',
+    defensive: true,
     mode: 'AUTOMATIC_UTILITY',
+  },
+  {
+    id: 'GRIMOIRE_SIGIL_WARD',
+    slug: 'grimoire_sigil_ward',
+    rank: 1,
+    tradition: 'ABJURATION',
+    classes: ['MAGE'],
+    exclusive: 'MAGE',
+    range: 'SELF',
+    defensive: true,
+    mode: 'AUTOMATIC_UTILITY',
+  },
+  {
+    id: 'CHAOS_ELEMENTAL_BOLT',
+    slug: 'chaos_elemental_bolt',
+    rank: 1,
+    tradition: 'EVOCATION',
+    classes: ['SORCERER'],
+    exclusive: 'SORCERER',
+    range: 'LONG_FAR',
+    area: 'CLEAVE_2',
+    mode: 'SPELL_ATTACK',
+    dmg: 'ARCANE',
+    dice: [2, 8],
   },
   {
     id: 'MEND_WOUNDS',
@@ -372,6 +510,7 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 1,
     tradition: 'ABJURATION',
     classes: ['PRIEST', 'DRUID', 'PALADIN', 'RANGER', 'BARD', 'SHAMAN'],
+    range: 'MELEE_TOUCH',
     mode: 'HEALING',
     dice: [1, 8],
     heals: true,
@@ -383,10 +522,25 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 1,
     tradition: 'ENCHANTMENT',
     classes: ['PRIEST', 'BARD', 'DRUID'],
+    time: 'BONUS_ACTION',
+    range: 'SHORT_NEAR',
     mode: 'HEALING',
     dice: [1, 4],
     heals: true,
     cures: ['AGONY'],
+  },
+  {
+    id: 'SANCTUARY_AUSTERE_WARD',
+    slug: 'sanctuary_austere_ward',
+    rank: 1,
+    tradition: 'ABJURATION',
+    classes: ['PRIEST'],
+    exclusive: 'PRIEST',
+    time: 'BONUS_ACTION',
+    range: 'SHORT_NEAR',
+    defensive: true,
+    mode: 'SAVING_THROW',
+    save: 'WIS',
   },
   {
     id: 'GUIDING_LANCE',
@@ -394,6 +548,7 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 1,
     tradition: 'EVOCATION',
     classes: ['PRIEST', 'PALADIN'],
+    range: 'LONG_FAR',
     mode: 'SPELL_ATTACK',
     dmg: 'RADIANT',
     dice: [4, 6],
@@ -404,6 +559,7 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 1,
     tradition: 'NECROMANCY',
     classes: ['PRIEST', 'WARLOCK'],
+    range: 'MELEE_TOUCH',
     mode: 'SPELL_ATTACK',
     dmg: 'NECROTIC',
     dice: [3, 10],
@@ -414,6 +570,8 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 1,
     tradition: 'ENCHANTMENT',
     classes: ['PRIEST', 'PALADIN'],
+    range: 'ALL_BANDS',
+    defensive: true,
     mode: 'AUTOMATIC_UTILITY',
     conc: true,
   },
@@ -423,10 +581,29 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 1,
     tradition: 'NECROMANCY',
     classes: ['WARLOCK'],
+    exclusive: 'WARLOCK',
+    time: 'BONUS_ACTION',
+    range: 'LONG_FAR',
     mode: 'AUTOMATIC_UTILITY',
     dmg: 'NECROTIC',
     dice: [1, 6],
     conc: true,
+  },
+  {
+    id: 'HELLFIRE_REBUKE',
+    slug: 'hellfire_rebuke',
+    rank: 1,
+    tradition: 'EVOCATION',
+    classes: ['WARLOCK'],
+    exclusive: 'WARLOCK',
+    time: 'REACTION',
+    trigger: 'ON_DAMAGED_BY_ENEMY',
+    range: 'SHORT_NEAR',
+    defensive: true,
+    mode: 'SAVING_THROW',
+    save: 'DEX',
+    dmg: 'FIRE',
+    dice: [2, 10],
   },
   {
     id: 'FROST_RIME_ARMOR',
@@ -434,6 +611,8 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 1,
     tradition: 'ABJURATION',
     classes: ['WARLOCK', 'SORCERER'],
+    range: 'SELF',
+    defensive: true,
     mode: 'AUTOMATIC_UTILITY',
     dmg: 'COLD',
     dice: [1, 6],
@@ -444,6 +623,8 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 1,
     tradition: 'PRIMAL',
     classes: ['DRUID', 'RANGER'],
+    range: 'SHORT_NEAR',
+    area: 'BARRIER_BETWEEN_BANDS',
     mode: 'SAVING_THROW',
     save: 'STR',
     conc: true,
@@ -454,8 +635,25 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 1,
     tradition: 'DIVINATION',
     classes: ['RANGER'],
+    exclusive: 'RANGER',
+    time: 'BONUS_ACTION',
+    range: 'LONG_FAR',
     mode: 'AUTOMATIC_UTILITY',
     dice: [1, 6],
+    conc: true,
+  },
+  {
+    id: 'ZEPHYR_STRIDE',
+    slug: 'zephyr_stride',
+    rank: 1,
+    tradition: 'PRIMAL',
+    classes: ['RANGER', 'DRUID'],
+    time: 'BONUS_ACTION',
+    range: 'SELF',
+    area: 'REPOSITION',
+    reposition: 1,
+    defensive: true,
+    mode: 'AUTOMATIC_UTILITY',
     conc: true,
   },
   {
@@ -464,6 +662,9 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 1,
     tradition: 'EVOCATION',
     classes: ['PALADIN'],
+    exclusive: 'PALADIN',
+    time: 'BONUS_ACTION',
+    range: 'MELEE_TOUCH',
     mode: 'SAVING_THROW',
     save: 'CON',
     dmg: 'FIRE',
@@ -472,11 +673,38 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     conc: true,
   },
   {
+    id: 'OATH_INTERCEPTION_AEGIS',
+    slug: 'oath_interception_aegis',
+    rank: 1,
+    tradition: 'ABJURATION',
+    classes: ['PALADIN'],
+    exclusive: 'PALADIN',
+    time: 'REACTION',
+    trigger: 'ON_ALLY_TARGETED',
+    range: 'SHORT_NEAR',
+    defensive: true,
+    mode: 'AUTOMATIC_UTILITY',
+  },
+  {
+    id: 'DISTRACTING_GLINT',
+    slug: 'distracting_glint',
+    rank: 1,
+    tradition: 'ENCHANTMENT',
+    classes: ['BARD'],
+    exclusive: 'BARD',
+    time: 'REACTION',
+    trigger: 'ON_HIT_BY_ATTACK',
+    range: 'SHORT_NEAR',
+    defensive: true,
+    mode: 'AUTOMATIC_UTILITY',
+  },
+  {
     id: 'DISSONANT_WHISPERS',
     slug: 'dissonant_whispers',
     rank: 1,
     tradition: 'ENCHANTMENT',
     classes: ['BARD', 'WARLOCK'],
+    range: 'SHORT_NEAR',
     mode: 'SAVING_THROW',
     save: 'WIS',
     dmg: 'PSYCHIC',
@@ -499,6 +727,7 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
       'PALADIN',
       'RANGER',
     ],
+    range: 'ALL_BANDS',
     mode: 'AUTOMATIC_UTILITY',
     ritual: true,
     conc: true,
@@ -509,23 +738,56 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 1,
     tradition: 'DIVINATION',
     classes: ['MAGE', 'BARD', 'SUMMONER', 'PRIEST'],
+    time: 'RITUAL_ONLY',
+    range: 'MELEE_TOUCH',
     mode: 'AUTOMATIC_UTILITY',
     ritual: true,
   },
   {
+    id: 'TETHER_AEGIS_TRANSFER',
+    slug: 'tether_aegis_transfer',
+    rank: 1,
+    tradition: 'ABJURATION',
+    classes: ['SUMMONER'],
+    exclusive: 'SUMMONER',
+    time: 'REACTION',
+    trigger: 'ON_HIT_BY_ATTACK',
+    range: 'ALL_BANDS',
+    defensive: true,
+    mode: 'AUTOMATIC_UTILITY',
+  },
+  {
+    id: 'SPIRIT_LINK_WARD',
+    slug: 'spirit_link_ward',
+    rank: 1,
+    tradition: 'PRIMAL',
+    classes: ['SHAMAN'],
+    exclusive: 'SHAMAN',
+    range: 'ALL_BANDS',
+    defensive: true,
+    mode: 'AUTOMATIC_UTILITY',
+    conc: true,
+  },
+
+  // =========================================================================
+  // RANK II — ADEPT, REPOSITION & DEFENSIVE SPELLS (28 Spells | 6 Mana Base)
+  // =========================================================================
+  {
     id: 'VEIL_APPEARANCE',
     slug: 'veil_appearance',
-    rank: 1,
+    rank: 2,
     tradition: 'TRANSMUTATION',
     classes: ['MAGE', 'SORCERER', 'BARD', 'WARLOCK'],
+    range: 'SELF',
     mode: 'AUTOMATIC_UTILITY',
   },
   {
     id: 'SUMMON_UMBRAL_SERVITOR',
     slug: 'summon_umbral_servitor',
-    rank: 1,
+    rank: 2,
     tradition: 'CONJURATION',
     classes: ['SUMMONER', 'MAGE', 'WARLOCK'],
+    range: 'SHORT_NEAR',
     mode: 'SUMMON_ENTITY',
     ritual: true,
     bond: 1,
@@ -533,24 +795,23 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
   {
     id: 'ANCESTRAL_FANG_SPIRIT',
     slug: 'ancestral_fang_spirit',
-    rank: 1,
+    rank: 2,
     tradition: 'PRIMAL',
     classes: ['SHAMAN', 'DRUID', 'SUMMONER'],
+    range: 'SHORT_NEAR',
     mode: 'SUMMON_ENTITY',
     dmg: 'ARCANE',
     dice: [1, 8],
     bond: 1,
   },
-
-  // =========================================================================
-  // RANK II — ADEPT SPELLS (20 Spells | 6 Mana Base)
-  // =========================================================================
   {
     id: 'SCORCHING_SALVO',
     slug: 'scorching_salvo',
     rank: 2,
     tradition: 'EVOCATION',
     classes: ['MAGE', 'SORCERER'],
+    range: 'LONG_FAR',
+    area: 'CLEAVE_2',
     mode: 'SPELL_ATTACK',
     dmg: 'FIRE',
     dice: [3, 6],
@@ -561,6 +822,8 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 2,
     tradition: 'EVOCATION',
     classes: ['MAGE', 'SORCERER', 'BARD', 'WARLOCK', 'SHAMAN'],
+    range: 'SHORT_NEAR',
+    area: 'BAND_BLAST',
     mode: 'SAVING_THROW',
     save: 'CON',
     dmg: 'THUNDER',
@@ -572,9 +835,37 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 2,
     tradition: 'EVOCATION',
     classes: ['MAGE', 'DRUID'],
+    range: 'LONG_FAR',
     mode: 'SPELL_ATTACK',
     dmg: 'ACID',
     dice: [4, 4],
+  },
+  {
+    id: 'ARCANE_MATRIX_RECALL',
+    slug: 'arcane_matrix_recall',
+    rank: 2,
+    tradition: 'ABJURATION',
+    classes: ['MAGE'],
+    exclusive: 'MAGE',
+    time: 'BONUS_ACTION',
+    range: 'SELF',
+    defensive: true,
+    mode: 'AUTOMATIC_UTILITY',
+  },
+  {
+    id: 'REACTIVE_ESSENCE_SHIELD',
+    slug: 'reactive_essence_shield',
+    rank: 2,
+    tradition: 'ABJURATION',
+    classes: ['SORCERER'],
+    exclusive: 'SORCERER',
+    time: 'REACTION',
+    trigger: 'ON_ELEMENTAL_DAMAGE_TAKEN',
+    range: 'SELF',
+    defensive: true,
+    mode: 'AUTOMATIC_UTILITY',
+    dmg: 'ARCANE',
+    dice: [2, 6],
   },
   {
     id: 'MIST_STEP',
@@ -582,6 +873,26 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 2,
     tradition: 'CONJURATION',
     classes: ['MAGE', 'SORCERER', 'WARLOCK', 'SUMMONER', 'PALADIN', 'RANGER'],
+    time: 'BONUS_ACTION',
+    range: 'SELF',
+    area: 'REPOSITION',
+    reposition: 1,
+    defensive: true,
+    mode: 'AUTOMATIC_UTILITY',
+  },
+  {
+    id: 'MIST_REFLEX_STEP',
+    slug: 'mist_reflex_step',
+    rank: 2,
+    tradition: 'PRIMAL',
+    classes: ['RANGER'],
+    exclusive: 'RANGER',
+    time: 'REACTION',
+    trigger: 'ON_ENEMY_ENTERS_MELEE',
+    range: 'SELF',
+    area: 'REPOSITION',
+    reposition: 1,
+    defensive: true,
     mode: 'AUTOMATIC_UTILITY',
   },
   {
@@ -590,7 +901,65 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 2,
     tradition: 'ENCHANTMENT',
     classes: ['MAGE', 'SORCERER', 'BARD', 'WARLOCK'],
+    range: 'SELF',
+    defensive: true,
     mode: 'AUTOMATIC_UTILITY',
+  },
+  {
+    id: 'BARKSKIN_CARAPACE',
+    slug: 'barkskin_carapace',
+    rank: 2,
+    tradition: 'PRIMAL',
+    classes: ['DRUID'],
+    exclusive: 'DRUID',
+    time: 'BONUS_ACTION',
+    range: 'MELEE_TOUCH',
+    defensive: true,
+    mode: 'AUTOMATIC_UTILITY',
+  },
+  {
+    id: 'ANCESTRAL_INTERVENTION',
+    slug: 'ancestral_intervention',
+    rank: 2,
+    tradition: 'PRIMAL',
+    classes: ['SHAMAN'],
+    exclusive: 'SHAMAN',
+    time: 'REACTION',
+    trigger: 'ON_ALLY_TARGETED',
+    range: 'ALL_BANDS',
+    defensive: true,
+    mode: 'HEALING',
+    dice: [2, 6],
+    heals: true,
+  },
+  {
+    id: 'TOTEMIC_TEMPEST_SURGE',
+    slug: 'totemic_tempest_surge',
+    rank: 2,
+    tradition: 'PRIMAL',
+    classes: ['SHAMAN'],
+    exclusive: 'SHAMAN',
+    range: 'ALL_BANDS',
+    area: 'ALL_ENEMIES',
+    mode: 'SAVING_THROW',
+    save: 'CON',
+    dmg: 'THUNDER',
+    dice: [2, 8],
+  },
+  {
+    id: 'RESONANT_DIRGE_OF_DREAD',
+    slug: 'resonant_dirge_of_dread',
+    rank: 2,
+    tradition: 'ENCHANTMENT',
+    classes: ['BARD'],
+    exclusive: 'BARD',
+    range: 'ALL_BANDS',
+    area: 'ALL_ENEMIES',
+    mode: 'SAVING_THROW',
+    save: 'WIS',
+    dmg: 'PSYCHIC',
+    dice: [2, 6],
+    inflicts: 'SHAKEN',
   },
   {
     id: 'HOLD_HUMANOID',
@@ -598,6 +967,7 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 2,
     tradition: 'ENCHANTMENT',
     classes: ['MAGE', 'PRIEST', 'SORCERER', 'WARLOCK', 'BARD'],
+    range: 'SHORT_NEAR',
     mode: 'SAVING_THROW',
     save: 'WIS',
     inflicts: 'PARALYZED',
@@ -609,6 +979,7 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 2,
     tradition: 'ABJURATION',
     classes: ['PRIEST', 'DRUID', 'PALADIN', 'RANGER', 'BARD', 'SHAMAN'],
+    range: 'MELEE_TOUCH',
     mode: 'HEALING',
     cures: ['POISONED', 'PARALYZED', 'BLEEDING', 'FEVER'],
   },
@@ -618,6 +989,8 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 2,
     tradition: 'EVOCATION',
     classes: ['PRIEST', 'SHAMAN'],
+    time: 'BONUS_ACTION',
+    range: 'SHORT_NEAR',
     mode: 'SPELL_ATTACK',
     dmg: 'RADIANT',
     dice: [2, 8],
@@ -628,6 +1001,7 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 2,
     tradition: 'ENCHANTMENT',
     classes: ['PRIEST', 'PALADIN', 'BARD'],
+    range: 'ALL_BANDS',
     mode: 'SAVING_THROW',
     save: 'CHA',
   },
@@ -637,6 +1011,8 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 2,
     tradition: 'PRIMAL',
     classes: ['DRUID', 'RANGER'],
+    range: 'SELF',
+    defensive: true,
     mode: 'AUTOMATIC_UTILITY',
     conc: true,
   },
@@ -646,6 +1022,8 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 2,
     tradition: 'PRIMAL',
     classes: ['DRUID', 'RANGER'],
+    range: 'SHORT_NEAR',
+    area: 'BARRIER_BETWEEN_BANDS',
     mode: 'SAVING_THROW',
     save: 'DEX',
     dmg: 'PIERCING',
@@ -658,6 +1036,9 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 2,
     tradition: 'EVOCATION',
     classes: ['DRUID'],
+    exclusive: 'DRUID',
+    range: 'LONG_FAR',
+    area: 'BAND_BLAST',
     mode: 'SAVING_THROW',
     save: 'CON',
     dmg: 'RADIANT',
@@ -670,6 +1051,7 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 2,
     tradition: 'TRANSMUTATION',
     classes: ['DRUID', 'BARD', 'SHAMAN'],
+    range: 'SHORT_NEAR',
     mode: 'SAVING_THROW',
     save: 'CON',
     dmg: 'FIRE',
@@ -683,6 +1065,8 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 2,
     tradition: 'ENCHANTMENT',
     classes: ['MAGE', 'SORCERER', 'WARLOCK', 'BARD'],
+    range: 'MELEE_TOUCH',
+    defensive: true,
     mode: 'AUTOMATIC_UTILITY',
     conc: true,
   },
@@ -692,6 +1076,7 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 2,
     tradition: 'DIVINATION',
     classes: ['MAGE', 'SORCERER', 'WARLOCK', 'BARD'],
+    range: 'LONG_FAR',
     mode: 'SAVING_THROW',
     save: 'WIS',
     dmg: 'PSYCHIC',
@@ -704,6 +1089,9 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 2,
     tradition: 'EVOCATION',
     classes: ['WARLOCK', 'SORCERER', 'MAGE'],
+    range: 'SHORT_NEAR',
+    area: 'BARRIER_BETWEEN_BANDS',
+    defensive: true,
     mode: 'AUTOMATIC_UTILITY',
     conc: true,
   },
@@ -712,7 +1100,9 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     slug: 'summon_pack_sentinel',
     rank: 2,
     tradition: 'CONJURATION',
-    classes: ['SUMMONER', 'DRUID', 'RANGER'],
+    classes: ['SUMMONER'],
+    exclusive: 'SUMMONER',
+    range: 'SHORT_NEAR',
     mode: 'SUMMON_ENTITY',
     dmg: 'SLASHING',
     dice: [2, 6],
@@ -720,42 +1110,51 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     conc: true,
   },
   {
-    id: 'AUGURY_OMEN_RITUAL',
-    slug: 'augury_omen_ritual',
-    rank: 2,
-    tradition: 'DIVINATION',
-    classes: ['PRIEST', 'DRUID', 'SHAMAN', 'SUMMONER'],
-    mode: 'AUTOMATIC_UTILITY',
-    ritual: true,
-  },
-  {
-    id: 'UNSEAL_WARD',
-    slug: 'unseal_ward',
-    rank: 2,
-    tradition: 'TRANSMUTATION',
-    classes: ['MAGE', 'BARD', 'SORCERER'],
-    mode: 'AUTOMATIC_UTILITY',
-  },
-  {
     id: 'OATH_STEED_BOND',
     slug: 'oath_steed_bond',
     rank: 2,
     tradition: 'CONJURATION',
-    classes: ['PALADIN', 'SUMMONER'],
+    classes: ['PALADIN'],
+    exclusive: 'PALADIN',
+    range: 'SELF',
+    area: 'REPOSITION',
+    reposition: 1,
     mode: 'SUMMON_ENTITY',
     ritual: true,
     bond: 1,
   },
 
   // =========================================================================
-  // RANK III — MASTER & HYBRID CAPSTONE SPELLS (20 Spells | 10 Mana Base)
+  // RANK III — MASTER, REACTION & HYBRID CAPSTONE SPELLS (26 Spells | 10 Mana Base)
   // =========================================================================
+  {
+    id: 'AUGURY_OMEN_RITUAL',
+    slug: 'augury_omen_ritual',
+    rank: 3,
+    tradition: 'DIVINATION',
+    classes: ['PRIEST', 'DRUID', 'SHAMAN', 'SUMMONER'],
+    time: 'RITUAL_ONLY',
+    range: 'SELF',
+    mode: 'AUTOMATIC_UTILITY',
+    ritual: true,
+  },
+  {
+    id: 'UNSEAL_WARD',
+    slug: 'unseal_ward',
+    rank: 3,
+    tradition: 'TRANSMUTATION',
+    classes: ['MAGE', 'BARD', 'SORCERER'],
+    range: 'SHORT_NEAR',
+    mode: 'AUTOMATIC_UTILITY',
+  },
   {
     id: 'CONFLAGRATION_ORB',
     slug: 'conflagration_orb',
     rank: 3,
     tradition: 'EVOCATION',
     classes: ['MAGE', 'SORCERER'],
+    range: 'LONG_FAR',
+    area: 'BAND_BLAST',
     mode: 'SAVING_THROW',
     save: 'DEX',
     dmg: 'FIRE',
@@ -768,6 +1167,8 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 3,
     tradition: 'EVOCATION',
     classes: ['MAGE', 'SORCERER', 'SHAMAN'],
+    range: 'ALL_BANDS',
+    area: 'LINE_PIERCE',
     mode: 'SAVING_THROW',
     save: 'DEX',
     dmg: 'LIGHTNING',
@@ -775,11 +1176,29 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     inflicts: 'ELECTROCUTED',
   },
   {
+    id: 'PRIMORDIAL_OVERLOAD_BURST',
+    slug: 'primordial_overload_burst',
+    rank: 3,
+    tradition: 'EVOCATION',
+    classes: ['SORCERER'],
+    exclusive: 'SORCERER',
+    range: 'ALL_BANDS',
+    area: 'ALL_ENEMIES',
+    mode: 'SAVING_THROW',
+    save: 'CON',
+    dmg: 'LIGHTNING',
+    dice: [6, 6],
+  },
+  {
     id: 'COUNTER_WEAVE',
     slug: 'counter_weave',
     rank: 3,
     tradition: 'ABJURATION',
     classes: ['MAGE', 'SORCERER', 'WARLOCK'],
+    time: 'REACTION',
+    trigger: 'ON_ENEMY_SPELL_CAST',
+    range: 'SHORT_NEAR',
+    defensive: true,
     mode: 'AUTOMATIC_UTILITY',
   },
   {
@@ -798,6 +1217,8 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
       'SHAMAN',
       'SUMMONER',
     ],
+    range: 'ALL_BANDS',
+    defensive: true,
     mode: 'AUTOMATIC_UTILITY',
   },
   {
@@ -806,6 +1227,8 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 3,
     tradition: 'TRANSMUTATION',
     classes: ['MAGE', 'SORCERER', 'SUMMONER'],
+    range: 'SHORT_NEAR',
+    defensive: true,
     mode: 'AUTOMATIC_UTILITY',
     conc: true,
   },
@@ -815,8 +1238,38 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 3,
     tradition: 'TRANSMUTATION',
     classes: ['MAGE', 'SORCERER', 'WARLOCK'],
+    range: 'SELF',
+    area: 'REPOSITION',
+    reposition: 2,
     mode: 'AUTOMATIC_UTILITY',
     conc: true,
+  },
+  {
+    id: 'TRANSPOSITION_SWAP',
+    slug: 'transposition_swap',
+    rank: 3,
+    tradition: 'CONJURATION',
+    classes: ['SUMMONER'],
+    exclusive: 'SUMMONER',
+    time: 'BONUS_ACTION',
+    range: 'ALL_BANDS',
+    area: 'REPOSITION',
+    reposition: 2,
+    defensive: true,
+    mode: 'AUTOMATIC_UTILITY',
+  },
+  {
+    id: 'BALLAD_OF_SWIFT_STRIDE',
+    slug: 'ballad_of_swift_stride',
+    rank: 3,
+    tradition: 'ENCHANTMENT',
+    classes: ['BARD'],
+    exclusive: 'BARD',
+    range: 'ALL_BANDS',
+    area: 'REPOSITION',
+    reposition: 1,
+    defensive: true,
+    mode: 'AUTOMATIC_UTILITY',
   },
   {
     id: 'HYPNOTIC_WEAVE',
@@ -824,6 +1277,8 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 3,
     tradition: 'ENCHANTMENT',
     classes: ['BARD', 'MAGE', 'SORCERER', 'WARLOCK'],
+    range: 'SHORT_NEAR',
+    area: 'BAND_BLAST',
     mode: 'SAVING_THROW',
     save: 'WIS',
     inflicts: 'PARALYZED',
@@ -835,6 +1290,10 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 3,
     tradition: 'CONJURATION',
     classes: ['PRIEST'],
+    exclusive: 'PRIEST',
+    range: 'MELEE_TOUCH',
+    area: 'CONE_MELEE',
+    defensive: true,
     mode: 'SAVING_THROW',
     save: 'WIS',
     dmg: 'RADIANT',
@@ -847,10 +1306,25 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 3,
     tradition: 'NECROMANCY',
     classes: ['PRIEST', 'PALADIN', 'DRUID', 'SHAMAN'],
+    range: 'MELEE_TOUCH',
     mode: 'HEALING',
     dice: [3, 8],
     heals: true,
     cures: ['AGONY', 'WOUNDED'],
+  },
+  {
+    id: 'REJUVENATING_SPORES',
+    slug: 'rejuvenating_spores',
+    rank: 3,
+    tradition: 'PRIMAL',
+    classes: ['DRUID'],
+    exclusive: 'DRUID',
+    range: 'ALL_BANDS',
+    defensive: true,
+    mode: 'HEALING',
+    dice: [2, 8],
+    heals: true,
+    conc: true,
   },
   {
     id: 'PURGE_BLIGHT_AND_CURSE',
@@ -858,6 +1332,7 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 3,
     tradition: 'ABJURATION',
     classes: ['PRIEST', 'PALADIN', 'WARLOCK', 'MAGE', 'SHAMAN'],
+    range: 'MELEE_TOUCH',
     mode: 'HEALING',
     cures: ['FEVER', 'ROT', 'POISONED', 'PARANOID', 'STRESSED'],
   },
@@ -867,6 +1342,8 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 3,
     tradition: 'PRIMAL',
     classes: ['DRUID', 'SHAMAN'],
+    range: 'LONG_FAR',
+    area: 'BAND_BLAST',
     mode: 'SAVING_THROW',
     save: 'DEX',
     dmg: 'LIGHTNING',
@@ -879,6 +1356,9 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 3,
     tradition: 'CONJURATION',
     classes: ['WARLOCK'],
+    exclusive: 'WARLOCK',
+    range: 'LONG_FAR',
+    area: 'BARRIER_BETWEEN_BANDS',
     mode: 'SAVING_THROW',
     save: 'CON',
     dmg: 'COLD',
@@ -892,6 +1372,7 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 3,
     tradition: 'NECROMANCY',
     classes: ['WARLOCK', 'MAGE'],
+    range: 'MELEE_TOUCH',
     mode: 'SPELL_ATTACK',
     dmg: 'NECROTIC',
     dice: [3, 6],
@@ -904,6 +1385,8 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 3,
     tradition: 'ABJURATION',
     classes: ['PALADIN', 'PRIEST'],
+    range: 'ALL_BANDS',
+    defensive: true,
     mode: 'HEALING',
     dice: [2, 6],
     heals: true,
@@ -915,6 +1398,8 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 3,
     tradition: 'EVOCATION',
     classes: ['PALADIN'],
+    exclusive: 'PALADIN',
+    range: 'ALL_BANDS',
     mode: 'AUTOMATIC_UTILITY',
     dmg: 'RADIANT',
     dice: [1, 4],
@@ -926,6 +1411,9 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 3,
     tradition: 'PRIMAL',
     classes: ['RANGER'],
+    exclusive: 'RANGER',
+    range: 'LONG_FAR',
+    area: 'BAND_BLAST',
     mode: 'SAVING_THROW',
     save: 'DEX',
     dmg: 'PIERCING',
@@ -937,6 +1425,10 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 3,
     tradition: 'TRANSMUTATION',
     classes: ['RANGER'],
+    exclusive: 'RANGER',
+    time: 'BONUS_ACTION',
+    range: 'LONG_FAR',
+    area: 'LINE_PIERCE',
     mode: 'SAVING_THROW',
     save: 'DEX',
     dmg: 'LIGHTNING',
@@ -948,6 +1440,7 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 3,
     tradition: 'CONJURATION',
     classes: ['SUMMONER', 'WARLOCK'],
+    range: 'SHORT_NEAR',
     mode: 'SUMMON_ENTITY',
     dmg: 'NECROTIC',
     dice: [3, 8],
@@ -959,7 +1452,11 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     slug: 'ancestral_totem_barrier',
     rank: 3,
     tradition: 'PRIMAL',
-    classes: ['SHAMAN', 'DRUID'],
+    classes: ['SHAMAN'],
+    exclusive: 'SHAMAN',
+    range: 'ALL_BANDS',
+    area: 'BARRIER_BETWEEN_BANDS',
+    defensive: true,
     mode: 'AUTOMATIC_UTILITY',
     ritual: true,
   },
@@ -969,12 +1466,14 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 3,
     tradition: 'NECROMANCY',
     classes: ['PRIEST', 'BARD', 'WARLOCK', 'SHAMAN'],
+    time: 'RITUAL_ONLY',
+    range: 'MELEE_TOUCH',
     mode: 'AUTOMATIC_UTILITY',
     ritual: true,
   },
 
   // =========================================================================
-  // RANK IV — HIGH MYSTIC SPELLS (14 Spells | 15 Mana Base)
+  // RANK IV — HIGH MYSTIC & DEFENSIVE SPELLS (18 Spells | 15 Mana Base)
   // =========================================================================
   {
     id: 'HAILSTORM_CATACLYSM',
@@ -982,6 +1481,8 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 4,
     tradition: 'EVOCATION',
     classes: ['MAGE', 'SORCERER', 'DRUID'],
+    range: 'LONG_FAR',
+    area: 'BAND_BLAST',
     mode: 'SAVING_THROW',
     save: 'DEX',
     dmg: 'COLD',
@@ -994,6 +1495,9 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 4,
     tradition: 'EVOCATION',
     classes: ['MAGE', 'SORCERER', 'DRUID'],
+    range: 'SHORT_NEAR',
+    area: 'BARRIER_BETWEEN_BANDS',
+    defensive: true,
     mode: 'SAVING_THROW',
     save: 'DEX',
     dmg: 'FIRE',
@@ -1002,11 +1506,63 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     conc: true,
   },
   {
+    id: 'CONTAINMENT_SPHERE',
+    slug: 'containment_sphere',
+    rank: 4,
+    tradition: 'ABJURATION',
+    classes: ['MAGE'],
+    exclusive: 'MAGE',
+    range: 'SHORT_NEAR',
+    defensive: true,
+    mode: 'SAVING_THROW',
+    save: 'DEX',
+    conc: true,
+  },
+  {
+    id: 'BLOODLINE_CATACLYSM_NOVA',
+    slug: 'bloodline_cataclysm_nova',
+    rank: 4,
+    tradition: 'EVOCATION',
+    classes: ['SORCERER'],
+    exclusive: 'SORCERER',
+    range: 'ALL_BANDS',
+    area: 'ALL_ENEMIES',
+    mode: 'SAVING_THROW',
+    save: 'DEX',
+    dmg: 'FIRE',
+    dice: [7, 8],
+  },
+  {
+    id: 'STONESKIN_BASTION',
+    slug: 'stoneskin_bastion',
+    rank: 4,
+    tradition: 'ABJURATION',
+    classes: ['MAGE', 'DRUID', 'SORCERER'],
+    range: 'MELEE_TOUCH',
+    defensive: true,
+    mode: 'AUTOMATIC_UTILITY',
+    conc: true,
+  },
+  {
+    id: 'ARCANE_COUNTER_AEGIS',
+    slug: 'arcane_counter_aegis',
+    rank: 4,
+    tradition: 'ABJURATION',
+    classes: ['MAGE', 'PRIEST', 'SUMMONER'],
+    time: 'REACTION',
+    trigger: 'ON_ENEMY_SPELL_CAST',
+    range: 'ALL_BANDS',
+    defensive: true,
+    mode: 'AUTOMATIC_UTILITY',
+  },
+  {
     id: 'GREATER_SHADOW_VEIL',
     slug: 'greater_shadow_veil',
     rank: 4,
     tradition: 'ENCHANTMENT',
     classes: ['MAGE', 'SORCERER'],
+    range: 'MELEE_TOUCH',
+    defensive: true,
     mode: 'AUTOMATIC_UTILITY',
     conc: true,
   },
@@ -1016,6 +1572,10 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 4,
     tradition: 'CONJURATION',
     classes: ['MAGE', 'SORCERER', 'WARLOCK', 'SUMMONER'],
+    range: 'SELF',
+    area: 'REPOSITION',
+    reposition: 2,
+    defensive: true,
     mode: 'AUTOMATIC_UTILITY',
   },
   {
@@ -1024,6 +1584,7 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 4,
     tradition: 'TRANSMUTATION',
     classes: ['MAGE', 'DRUID', 'SORCERER'],
+    range: 'SHORT_NEAR',
     mode: 'SAVING_THROW',
     save: 'WIS',
     conc: true,
@@ -1034,6 +1595,7 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 4,
     tradition: 'ABJURATION',
     classes: ['MAGE', 'PRIEST', 'SORCERER', 'WARLOCK', 'SUMMONER'],
+    range: 'SHORT_NEAR',
     mode: 'SAVING_THROW',
     save: 'CHA',
     conc: true,
@@ -1044,6 +1606,9 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 4,
     tradition: 'ABJURATION',
     classes: ['PRIEST'],
+    exclusive: 'PRIEST',
+    range: 'MELEE_TOUCH',
+    defensive: true,
     mode: 'AUTOMATIC_UTILITY',
   },
   {
@@ -1052,6 +1617,7 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 4,
     tradition: 'NECROMANCY',
     classes: ['DRUID', 'WARLOCK', 'MAGE', 'SORCERER'],
+    range: 'SHORT_NEAR',
     mode: 'SAVING_THROW',
     save: 'CON',
     dmg: 'NECROTIC',
@@ -1063,6 +1629,9 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 4,
     tradition: 'NECROMANCY',
     classes: ['WARLOCK'],
+    exclusive: 'WARLOCK',
+    range: 'SELF',
+    defensive: true,
     mode: 'SAVING_THROW',
     save: 'WIS',
     dmg: 'NECROTIC',
@@ -1075,6 +1644,7 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 4,
     tradition: 'ENCHANTMENT',
     classes: ['MAGE', 'SORCERER', 'WARLOCK'],
+    range: 'LONG_FAR',
     mode: 'SAVING_THROW',
     save: 'INT',
     dmg: 'PSYCHIC',
@@ -1087,6 +1657,8 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 4,
     tradition: 'ABJURATION',
     classes: ['PRIEST', 'DRUID'],
+    range: 'MELEE_TOUCH',
+    defensive: true,
     mode: 'HEALING',
     cures: ['PARALYZED', 'FROZEN', 'PRONE'],
   },
@@ -1096,6 +1668,8 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 4,
     tradition: 'DIVINATION',
     classes: ['PRIEST', 'DRUID', 'MAGE'],
+    time: 'RITUAL_ONLY',
+    range: 'SELF',
     mode: 'AUTOMATIC_UTILITY',
     ritual: true,
   },
@@ -1105,6 +1679,7 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 4,
     tradition: 'CONJURATION',
     classes: ['SUMMONER', 'DRUID', 'MAGE'],
+    range: 'SHORT_NEAR',
     mode: 'SUMMON_ENTITY',
     dmg: 'FIRE',
     dice: [4, 10],
@@ -1117,6 +1692,7 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 4,
     tradition: 'CONJURATION',
     classes: ['SUMMONER', 'WARLOCK'],
+    range: 'SHORT_NEAR',
     mode: 'SUMMON_ENTITY',
     dmg: 'PSYCHIC',
     dice: [4, 8],
@@ -1125,15 +1701,44 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
   },
 
   // =========================================================================
-  // RANK V — ULTIMATE MYSTIC ARCANUMS (14 Spells | 22 Mana Base)
+  // RANK V — ULTIMATE MYSTIC ARCANUMS (16 Spells | 22 Mana Base)
   // STRICT INVARIANT: ALL RANK V SPELLS REQUIRE QUEST_OR_FACTION_REWARD UNLOCK!
   // =========================================================================
+  {
+    id: 'ARCANE_SINGULARITY',
+    slug: 'arcane_singularity',
+    rank: 5,
+    tradition: 'EVOCATION',
+    classes: ['MAGE'],
+    exclusive: 'MAGE',
+    range: 'ALL_BANDS',
+    area: 'ALL_ENEMIES',
+    mode: 'SAVING_THROW',
+    save: 'STR',
+    dmg: 'ARCANE',
+    dice: [10, 8],
+    inflicts: 'PRONE',
+  },
+  {
+    id: 'GLOBE_OF_INVULNERABILITY_WARD',
+    slug: 'globe_of_invulnerability_ward',
+    rank: 5,
+    tradition: 'ABJURATION',
+    classes: ['MAGE', 'SORCERER', 'PRIEST'],
+    range: 'SELF',
+    area: 'BARRIER_BETWEEN_BANDS',
+    defensive: true,
+    mode: 'AUTOMATIC_UTILITY',
+    conc: true,
+  },
   {
     id: 'CATACLYSM_STARFALL',
     slug: 'cataclysm_starfall',
     rank: 5,
     tradition: 'EVOCATION',
     classes: ['MAGE', 'SORCERER'],
+    range: 'LONG_FAR',
+    area: 'ALL_ENEMIES',
     mode: 'SAVING_THROW',
     save: 'DEX',
     dmg: 'FIRE',
@@ -1146,6 +1751,8 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 5,
     tradition: 'EVOCATION',
     classes: ['MAGE', 'SORCERER', 'DRUID'],
+    range: 'ALL_BANDS',
+    area: 'CONE_MELEE',
     mode: 'SAVING_THROW',
     save: 'CON',
     dmg: 'COLD',
@@ -1158,6 +1765,9 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 5,
     tradition: 'ABJURATION',
     classes: ['MAGE', 'SUMMONER'],
+    range: 'ALL_BANDS',
+    area: 'BARRIER_BETWEEN_BANDS',
+    defensive: true,
     mode: 'AUTOMATIC_UTILITY',
     conc: true,
   },
@@ -1167,6 +1777,7 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 5,
     tradition: 'ENCHANTMENT',
     classes: ['MAGE', 'SORCERER', 'WARLOCK'],
+    range: 'LONG_FAR',
     mode: 'SAVING_THROW',
     save: 'WIS',
     dmg: 'PSYCHIC',
@@ -1180,6 +1791,9 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 5,
     tradition: 'EVOCATION',
     classes: ['PRIEST'],
+    exclusive: 'PRIEST',
+    range: 'LONG_FAR',
+    area: 'BAND_BLAST',
     mode: 'SAVING_THROW',
     save: 'DEX',
     dmg: 'RADIANT',
@@ -1191,6 +1805,8 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 5,
     tradition: 'ABJURATION',
     classes: ['PRIEST', 'DRUID'],
+    range: 'ALL_BANDS',
+    defensive: true,
     mode: 'HEALING',
     dice: [6, 10],
     heals: true,
@@ -1202,6 +1818,9 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 5,
     tradition: 'NECROMANCY',
     classes: ['PRIEST'],
+    exclusive: 'PRIEST',
+    time: 'RITUAL_ONLY',
+    range: 'MELEE_TOUCH',
     mode: 'HEALING',
     dice: [4, 10],
     heals: true,
@@ -1214,6 +1833,8 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 5,
     tradition: 'PRIMAL',
     classes: ['DRUID', 'SORCERER'],
+    range: 'ALL_BANDS',
+    area: 'ALL_ENEMIES',
     mode: 'SAVING_THROW',
     save: 'CON',
     dmg: 'LIGHTNING',
@@ -1227,6 +1848,8 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 5,
     tradition: 'PRIMAL',
     classes: ['DRUID', 'WARLOCK'],
+    range: 'LONG_FAR',
+    area: 'BAND_BLAST',
     mode: 'SAVING_THROW',
     save: 'CON',
     dmg: 'POISON',
@@ -1240,6 +1863,10 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 5,
     tradition: 'PRIMAL',
     classes: ['DRUID'],
+    exclusive: 'DRUID',
+    range: 'SELF',
+    area: 'REPOSITION',
+    reposition: 2,
     mode: 'AUTOMATIC_UTILITY',
     ritual: true,
   },
@@ -1249,6 +1876,9 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 5,
     tradition: 'NECROMANCY',
     classes: ['WARLOCK'],
+    exclusive: 'WARLOCK',
+    range: 'ALL_BANDS',
+    area: 'ALL_ENEMIES',
     mode: 'SAVING_THROW',
     save: 'WIS',
     dmg: 'NECROTIC',
@@ -1261,6 +1891,9 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 5,
     tradition: 'CONJURATION',
     classes: ['WARLOCK', 'SORCERER'],
+    range: 'ALL_BANDS',
+    area: 'BARRIER_BETWEEN_BANDS',
+    defensive: true,
     mode: 'SAVING_THROW',
     save: 'CHA',
     dmg: 'ARCANE',
@@ -1273,6 +1906,8 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 5,
     tradition: 'CONJURATION',
     classes: ['SUMMONER'],
+    exclusive: 'SUMMONER',
+    range: 'SHORT_NEAR',
     mode: 'SUMMON_ENTITY',
     dmg: 'ARCANE',
     dice: [6, 10],
@@ -1285,6 +1920,9 @@ const SPELL_SEED_LIST: readonly CompactSpellSeed[] = [
     rank: 5,
     tradition: 'CONJURATION',
     classes: ['SUMMONER', 'MAGE', 'PRIEST'],
+    range: 'SELF',
+    area: 'REPOSITION',
+    reposition: 2,
     mode: 'AUTOMATIC_UTILITY',
     ritual: true,
   },
@@ -1493,17 +2131,26 @@ export function getSpellVariantDefinition(variantId: string): SpellVariantDefini
   return variant;
 }
 
+export function isNativeClassSpell(spell: SpellDefinition, classId: ClassId): boolean {
+  return (spell.allowedClasses as readonly string[]).includes(classId);
+}
+
 export function listSpellsForClass(
   classId: ClassId,
   options?: {
     readonly maxRank?: SpellRank;
     readonly includeQuestRewards?: boolean;
+    readonly exclusiveOnly?: boolean;
   },
 ): readonly SpellDefinition[] {
   const maxRank = options?.maxRank ?? 5;
   const includeQuestRewards = options?.includeQuestRewards ?? true;
+  const exclusiveOnly = options?.exclusiveOnly === true;
   return Object.values(SPELL_CATALOG).filter((spell) => {
-    if (!(spell.allowedClasses as readonly string[]).includes(classId)) {
+    if (!isNativeClassSpell(spell, classId)) {
+      return false;
+    }
+    if (exclusiveOnly && spell.exclusiveToClass !== classId) {
       return false;
     }
     if (spell.rank > maxRank) {
@@ -1514,6 +2161,71 @@ export function listSpellsForClass(
     }
     return true;
   });
+}
+
+export interface SpellPositionEvaluation {
+  readonly effectiveBand: CombatPosition;
+  readonly inRange: boolean;
+  readonly incursMeleeDisadvantage: boolean;
+  readonly hasFriendlyFireRiskInMelee: boolean;
+  readonly maxRepositionBands: 0 | 1 | 2;
+}
+
+/**
+ * Evaluates spell range, Disadvantage in MELEE, and free band movement across the
+ * 3-band gridless tactical system (MELEE / NEAR / FAR):
+ * - Spells with rangeMode === 'ALL_BANDS', 'SELF', or 'MELEE_TOUCH' NEVER suffer Melee Disadvantage.
+ * - Ranged cantrips (rank === 0) and ranged SPELL_ATTACK spells ('SHORT_NEAR' / 'LONG_FAR')
+ *   suffer Disadvantage when the target is in MELEE (or caster is engaged in MELEE).
+ */
+export function evaluateSpellPositioning(input: {
+  readonly spell: SpellDefinition;
+  readonly casterPosition: CombatPosition;
+  readonly targetPosition: CombatPosition;
+  readonly hasHostileInMeleeWithCaster?: boolean;
+  readonly casterHasSculptSpells?: boolean;
+}): SpellPositionEvaluation {
+  const { spell, casterPosition, targetPosition } = input;
+  const effectiveBand = resolveEffectiveCombatBand(casterPosition, targetPosition);
+
+  let inRange = false;
+  switch (spell.rangeMode) {
+    case 'SELF':
+    case 'ALL_BANDS':
+      inRange = true;
+      break;
+    case 'MELEE_TOUCH':
+      inRange = effectiveBand === 'MELEE';
+      break;
+    case 'SHORT_NEAR':
+      inRange = effectiveBand === 'MELEE' || effectiveBand === 'NEAR';
+      break;
+    case 'LONG_FAR':
+      inRange = true;
+      break;
+  }
+
+  const isRangedTargetedMode = spell.rangeMode === 'SHORT_NEAR' || spell.rangeMode === 'LONG_FAR';
+  const isRangedCantripOrSpellAttack =
+    isRangedTargetedMode && (spell.rank === 0 || spell.resolutionMode === 'SPELL_ATTACK');
+  const engagedInMelee =
+    (casterPosition === 'MELEE' && targetPosition === 'MELEE') ||
+    input.hasHostileInMeleeWithCaster === true;
+
+  const incursMeleeDisadvantage = isRangedCantripOrSpellAttack && engagedInMelee;
+
+  const hasFriendlyFireRiskInMelee =
+    spell.areaPattern === 'BAND_BLAST' &&
+    targetPosition === casterPosition &&
+    input.casterHasSculptSpells !== true;
+
+  return {
+    effectiveBand,
+    inRange,
+    incursMeleeDisadvantage,
+    hasFriendlyFireRiskInMelee,
+    maxRepositionBands: spell.grantsFreeRepositionBands,
+  };
 }
 
 const BARD_MAGICAL_SECRETS_MAX_CROSS_SPELLS = 2 as const;
@@ -1534,7 +2246,6 @@ export function canActorLearnSpell(actor: ActorState, spellId: string): boolean 
     return false;
   }
 
-  // Strict Rule: Rank V (and any quest-gated spell) NEVER unlocks automatically by level!
   if (
     spell.acquisitionMode === 'QUEST_OR_FACTION_REWARD' &&
     !actor.unlockedRewardSpellIds.includes(spell.id)
@@ -1542,16 +2253,20 @@ export function canActorLearnSpell(actor: ActorState, spellId: string): boolean 
     return false;
   }
 
-  const isInNativeClassList = (spell.allowedClasses as readonly string[]).includes(actor.classId);
-  if (isInNativeClassList) {
+  if (isNativeClassSpell(spell, actor.classId)) {
     return true;
   }
 
-  // Bard Magical Secrets (Lv 10+): can learn up to 2 cross-class spells within maxSpellRank (<= III)
+  // Exclusive class spells cannot be learned through normal progression (only MAGE external study can transcribe them)
+  if (spell.exclusiveToClass !== null) {
+    return false;
+  }
+
+  // Bard Magical Secrets (Lv 10+): can learn up to 2 shared cross-class spells <= Rank III
   if (actor.classId === 'BARD' && prog.unlockedFeatureKeys.includes('bard.magical_secrets_1')) {
     const currentCrossCount = actor.knownSpellIds.filter((knownId) => {
       const known = SPELL_CATALOG[knownId];
-      return known !== undefined && !(known.allowedClasses as readonly string[]).includes('BARD');
+      return known !== undefined && !isNativeClassSpell(known, 'BARD');
     }).length;
     return currentCrossCount < BARD_MAGICAL_SECRETS_MAX_CROSS_SPELLS;
   }
@@ -1595,6 +2310,111 @@ export function learnSpellForActor(actor: ActorState, spellId: string): ActorSta
   };
 }
 
+export interface MageExternalSpellStudyResult {
+  readonly actor: ActorState;
+  readonly spell: SpellDefinition;
+  readonly checkResult: D20CheckResult;
+  readonly memorized: boolean;
+  readonly studyDurationSeconds: number;
+}
+
+/**
+ * Plan A + Plan C Combined:
+ * Exclusively allows a MAGE to study and memorize ANY spell from ANY class (including
+ * another class's exclusive set) when possessing a scroll, codex, relic, or mentor source.
+ * Consumes study hours (2h * max(1, rank)) and rolls an ARCANA check (DC = 12 + 2 * rank).
+ */
+export function studyExternalSpellForMage(
+  rng: RngCursor,
+  actor: ActorState,
+  spellId: string,
+  options?: {
+    readonly hasScrollOrTomeSource?: boolean;
+    readonly effectiveIntScore?: number;
+  },
+): MageExternalSpellStudyResult {
+  if (actor.vitality.lifeState === 'DEAD') {
+    throw new CommandRejectedError('ACTOR_DEAD', `error.actor.dead:${actor.id}`);
+  }
+  if (actor.classId !== 'MAGE') {
+    throw new CommandRejectedError(
+      'INVALID_COMMAND_PAYLOAD',
+      'error.spell.external_study_only_mage',
+    );
+  }
+  if (options?.hasScrollOrTomeSource === false) {
+    throw new CommandRejectedError(
+      'INVALID_COMMAND_PAYLOAD',
+      'error.spell.external_source_required',
+    );
+  }
+
+  const spell = SPELL_CATALOG[spellId];
+  if (spell === undefined) {
+    throw new CommandRejectedError('INVALID_COMMAND_PAYLOAD', `error.spell.unknown:${spellId}`);
+  }
+
+  const prog = getClassProgressionAtLevel('MAGE', actor.level, actor.subclassOrPactId);
+  if (spell.rank > prog.maxSpellRank) {
+    throw new CommandRejectedError('INVALID_COMMAND_PAYLOAD', 'error.spell.rank_locked');
+  }
+
+  if (
+    spell.acquisitionMode === 'QUEST_OR_FACTION_REWARD' &&
+    !actor.unlockedRewardSpellIds.includes(spell.id)
+  ) {
+    throw new CommandRejectedError(
+      'INVALID_COMMAND_PAYLOAD',
+      `error.spell.quest_or_faction_unlock_required:${spellId}`,
+    );
+  }
+
+  const studyDurationSeconds = Math.max(1, spell.rank) * 2 * TIME_SECONDS.HOUR;
+  const intScore =
+    options?.effectiveIntScore ?? actor.baseAttributes[SKILL_GOVERNING_ABILITY.ARCANA];
+  const intMod = calculateAbilityModifier(intScore);
+  const profBonus = calculateProficiencyBonus(actor.level);
+  const isArcanaExpert = actor.skillExpertise.includes('ARCANA');
+  const isArcanaProf = actor.skillProficiencies.includes('ARCANA');
+  const arcanaMod = intMod + (isArcanaExpert ? profBonus * 2 : isArcanaProf ? profBonus : 0);
+
+  const targetDc = 12 + spell.rank * 2;
+  const checkResult = rollD20Check(rng, {
+    category: 'SKILL_CHECK',
+    targetDcOrAc: targetDc,
+    modifiers: [{ sourceKey: 'skill.arcana.grimoire_study', value: arcanaMod }],
+  });
+
+  if (!checkResult.succeeded) {
+    return {
+      actor,
+      spell,
+      checkResult,
+      memorized: false,
+      studyDurationSeconds,
+    };
+  }
+
+  const nextKnown = actor.knownSpellIds.includes(spell.id)
+    ? actor.knownSpellIds
+    : [...actor.knownSpellIds, spell.id];
+
+  return {
+    actor: {
+      ...actor,
+      knownSpellIds: nextKnown,
+    },
+    spell,
+    checkResult,
+    memorized: true,
+    studyDurationSeconds,
+  };
+}
+
+export function calculateCrossClassMageManaSurcharge(rank: SpellRank): number {
+  return rank >= 3 ? 2 : 1;
+}
+
 function clampPool(pool: ClassResourceState, nextCurrent: number): ClassResourceState {
   const maxAvail = Math.max(0, pool.max - pool.reserved);
   return {
@@ -1607,13 +2427,19 @@ export interface CastSpellOptions {
   readonly asRitual?: boolean;
   readonly variantId?: string;
   readonly blockedActionTags?: readonly string[];
+  readonly spendMageConcentrationForManaDiscount?: number;
+  readonly spendMageConcentrationForDcBoost?: number;
+  readonly repositionToBand?: CombatPosition;
 }
 
 export interface CastSpellOutcome {
   readonly actor: ActorState;
   readonly spell: SpellDefinition;
+  readonly isCrossClassMageCast: boolean;
   readonly manaSpent: number;
+  readonly manaReservedForSummon: number;
   readonly bondReserved: number;
+  readonly spellDcBonusFromConcentration: number;
   readonly durationSeconds: number;
   readonly effectiveDamageType: DamageType | null;
   readonly effectiveDiceCount: number;
@@ -1649,7 +2475,7 @@ export function resolveActorSpellCast(
     );
   }
 
-  const asRitual = options?.asRitual === true;
+  const asRitual = options?.asRitual === true || spell.castingTime === 'RITUAL_ONLY';
   const blockedTags = options?.blockedActionTags ?? [];
   if (blockedTags.includes('CAST_SPELL') || actor.activeClassStates.furyActive) {
     throw new CommandRejectedError('INVALID_COMMAND_PAYLOAD', 'error.spell.casting_blocked');
@@ -1684,6 +2510,22 @@ export function resolveActorSpellCast(
     }
   }
 
+  if (options?.repositionToBand !== undefined) {
+    if (spell.grantsFreeRepositionBands <= 0) {
+      throw new CommandRejectedError(
+        'INVALID_COMMAND_PAYLOAD',
+        `error.spell.does_not_reposition:${spell.id}`,
+      );
+    }
+    const dist = getCombatBandDistance(actor.combatPosition, options.repositionToBand);
+    if (dist > spell.grantsFreeRepositionBands) {
+      throw new CommandRejectedError(
+        'INVALID_COMMAND_PAYLOAD',
+        `error.spell.reposition_exceeds_range:${dist}`,
+      );
+    }
+  }
+
   let variant: SpellVariantDefinition | null = null;
   if (options?.variantId !== undefined) {
     const found = SPELL_VARIANTS[options.variantId];
@@ -1702,11 +2544,52 @@ export function resolveActorSpellCast(
     variant = found;
   }
 
+  const isCrossClassMageCast = actor.classId === 'MAGE' && !isNativeClassSpell(spell, 'MAGE');
+  const concDiscountPts = options?.spendMageConcentrationForManaDiscount ?? 0;
+  const concDcPts = options?.spendMageConcentrationForDcBoost ?? 0;
+  const totalConcSpent = concDiscountPts + concDcPts;
+
+  if (totalConcSpent > 0) {
+    if (actor.classId !== 'MAGE') {
+      throw new CommandRejectedError('INVALID_COMMAND_PAYLOAD', 'error.class.not_mage');
+    }
+    if (isCrossClassMageCast) {
+      throw new CommandRejectedError(
+        'INVALID_COMMAND_PAYLOAD',
+        'error.mage.concentration_requires_native_spell',
+      );
+    }
+    if (totalConcSpent > actor.classResources.secondary.current) {
+      throw new CommandRejectedError(
+        'INSUFFICIENT_RESOURCE',
+        'error.resource.insufficient:CONCENTRATION',
+      );
+    }
+  }
+
   const mageArchmageFree =
-    actor.classId === 'MAGE' && actor.level >= 20 && (spell.rank === 1 || spell.rank === 2);
-  const baseManaCost = mageArchmageFree ? 0 : calculateSpellManaCost(spell.rank, { asRitual });
-  const totalManaCost =
-    spell.rank === 0 ? 0 : Math.max(0, baseManaCost + (variant?.manaCostDelta ?? 0));
+    actor.classId === 'MAGE' &&
+    !isCrossClassMageCast &&
+    !spell.healsHp &&
+    actor.level >= 20 &&
+    (spell.rank === 1 || spell.rank === 2);
+
+  const baseManaCost = mageArchmageFree
+    ? 0
+    : calculateSpellManaCost(spell.rank, {
+        asRitual,
+        concentrationDiscount: concDiscountPts * 2,
+      });
+
+  const crossSurcharge = isCrossClassMageCast
+    ? calculateCrossClassMageManaSurcharge(spell.rank)
+    : 0;
+  const variantDelta =
+    spell.rank === 0 && !isCrossClassMageCast ? 0 : (variant?.manaCostDelta ?? 0);
+  const totalManaCost = Math.max(0, baseManaCost + crossSurcharge + variantDelta);
+
+  const manaReservedForSummon =
+    isCrossClassMageCast && spell.bondReserveCost > 0 ? spell.bondReserveCost * 5 : 0;
 
   const usesPrimaryMana = actor.classResources.primary.id === 'MANA';
   const usesSecondaryMana = actor.classResources.secondary.id === 'MANA';
@@ -1717,13 +2600,18 @@ export function resolveActorSpellCast(
   const activeManaPool = usesPrimaryMana
     ? actor.classResources.primary
     : actor.classResources.secondary;
-  if (totalManaCost > activeManaPool.current) {
+  if (totalManaCost + manaReservedForSummon > activeManaPool.current) {
     throw new CommandRejectedError('INSUFFICIENT_RESOURCE', 'error.resource.insufficient:MANA');
   }
 
-  const nextPrimary = usesPrimaryMana
-    ? clampPool(actor.classResources.primary, actor.classResources.primary.current - totalManaCost)
+  let nextPrimary = usesPrimaryMana
+    ? {
+        ...actor.classResources.primary,
+        reserved: actor.classResources.primary.reserved + manaReservedForSummon,
+        current: actor.classResources.primary.current - totalManaCost - manaReservedForSummon,
+      }
     : actor.classResources.primary;
+
   let nextSecondary = usesSecondaryMana
     ? clampPool(
         actor.classResources.secondary,
@@ -1742,11 +2630,20 @@ export function resolveActorSpellCast(
       reserved: nextSecondary.reserved + bondReserved,
       current: nextSecondary.current - bondReserved,
     };
-  } else if (actor.classId === 'MAGE' && spell.rank === 0) {
-    nextSecondary = clampPool(nextSecondary, nextSecondary.current + 1);
+  } else if (actor.classId === 'MAGE') {
+    // Non-Mage studied spells NEVER contribute to Concentration
+    const concGain = !isCrossClassMageCast && spell.rank === 0 ? 1 : 0;
+    nextSecondary = clampPool(nextSecondary, nextSecondary.current - totalConcSpent + concGain);
   } else if (actor.classId === 'DRUID') {
     const essenceGain = spell.rank === 0 ? 1 : 2;
     nextSecondary = clampPool(nextSecondary, nextSecondary.current + essenceGain);
+  }
+
+  if (usesPrimaryMana && manaReservedForSummon === 0) {
+    nextPrimary = clampPool(
+      actor.classResources.primary,
+      actor.classResources.primary.current - totalManaCost,
+    );
   }
 
   const cantripMult = spell.rank === 0 ? getCantripDiceMultiplier(actor.level) : 1;
@@ -1758,14 +2655,22 @@ export function resolveActorSpellCast(
   return {
     actor: {
       ...actor,
+      combatPosition: options?.repositionToBand ?? actor.combatPosition,
+      activeClassStates:
+        options?.repositionToBand !== undefined
+          ? { ...actor.activeClassStates, slowedPositionLock: false }
+          : actor.activeClassStates,
       classResources: {
         primary: nextPrimary,
         secondary: nextSecondary,
       },
     },
     spell,
+    isCrossClassMageCast,
     manaSpent: totalManaCost,
+    manaReservedForSummon,
     bondReserved,
+    spellDcBonusFromConcentration: concDcPts,
     durationSeconds: asRitual ? TIME_SECONDS.RITUAL : TIME_SECONDS.COMBAT_ROUND,
     effectiveDamageType: variant?.overrideDamageType ?? spell.damageType,
     effectiveDiceCount,

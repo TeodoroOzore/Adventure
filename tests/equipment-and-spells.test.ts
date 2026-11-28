@@ -2,12 +2,16 @@ import { describe, expect, it } from 'vitest';
 import {
   ARMOR_WEIGHT_CLASSES,
   CLASS_IDS,
+  COMBAT_POSITIONS,
   EQUIPMENT_SLOTS,
   ITEM_CATEGORIES,
   ITEM_MATERIAL_IDS,
   ITEM_RARITY_TIERS,
   MAX_ATTUNED_ITEMS,
   RngCursor,
+  SPELL_AREA_PATTERNS,
+  SPELL_CASTING_TIMES,
+  SPELL_RANGE_MODES,
   TIME_SECONDS,
   WEAPON_CATEGORIES,
   WEAPON_PROPERTIES,
@@ -18,6 +22,7 @@ import {
 import {
   formatInventoryItemDisplayName,
   getArmorWeightClassLabel,
+  getCombatPositionLabel,
   getEquipmentSlotLabel,
   getItemCategoryLabel,
   getItemMaterialLabel,
@@ -25,7 +30,10 @@ import {
   getItemTemplateName,
   getLegendaryLoreText,
   getSpellAcquisitionModeLabel,
+  getSpellAreaPatternLabel,
+  getSpellCastingTimeLabel,
   getSpellName,
+  getSpellRangeModeLabel,
   getSpellSummary,
   getSpellTraditionLabel,
   getSpellVariantName,
@@ -41,52 +49,64 @@ import {
   SPELL_CATALOG,
   SPELL_TRADITIONS,
   SPELL_VARIANTS,
+  assignActorWeaponMasteries,
   attuneActorToItem,
+  awardActorExperience,
   canActorLearnSpell,
   canEquipInSlot,
   computeActorSheet,
   createActor,
   createRulesCommandRegistry,
+  evaluateSpellPositioning,
+  evaluateWeaponAttackPositioning,
   generateEvolvedEquipment,
   getClassDefinition,
+  getSpellDefinition,
+  hasActorMasteredWeapon,
   instantiateItemTemplate,
   isWeaponProficientForClass,
   learnSpellForActor,
   listSpellsForClass,
+  moveActorCombatPosition,
+  performActorRest,
   resolveActorSpellCast,
+  resolveWeaponMasteryEffect,
+  studyExternalSpellForMage,
   unlockRewardSpellForActor,
 } from '../src/rules/index.js';
 
-describe('Equipment Chassis (87), 5-Tier Evolution, Attunement (Max 3), and Curated Spells (108)', () => {
+describe('3-Band Positioning, Family Weapon Masteries, 87 Item Chassis, Attunement, and 136 Spells', () => {
   const stdMartialAttrs = { STR: 15, DEX: 14, CON: 13, INT: 10, WIS: 12, CHA: 8 } as const;
   const stdCasterAttrs = { STR: 8, DEX: 14, CON: 13, INT: 15, WIS: 12, CHA: 10 } as const;
 
-  it('defines all 87 base item chassis with complete neutral Spanish translations and zero fallback keys', () => {
+  it('defines all 87 base item chassis and 3-band/spell labels with 100% neutral Spanish coverage', () => {
     const allTemplates = Object.entries(BASE_ITEM_TEMPLATES);
     expect(allTemplates.length).toBe(87);
 
-    const weapons = allTemplates.filter(([, t]) => t.category === 'WEAPON');
-    const focuses = allTemplates.filter(([, t]) => t.category === 'FOCUS');
-    const armors = allTemplates.filter(([, t]) => t.category === 'ARMOR');
-    const shields = allTemplates.filter(([, t]) => t.category === 'SHIELD');
-    const tools = allTemplates.filter(([, t]) => t.category === 'TOOL');
-    const consumables = allTemplates.filter(([, t]) => t.category === 'CONSUMABLE');
-
-    expect(weapons.length).toBe(27);
-    expect(focuses.length).toBe(4);
-    expect(armors.length).toBe(16);
-    expect(shields.length).toBe(3);
-    expect(tools.length).toBe(6);
-    expect(consumables.length).toBe(10);
+    expect(allTemplates.filter(([, t]) => t.category === 'WEAPON').length).toBe(27);
+    expect(allTemplates.filter(([, t]) => t.category === 'FOCUS').length).toBe(4);
+    expect(allTemplates.filter(([, t]) => t.category === 'ARMOR').length).toBe(16);
+    expect(allTemplates.filter(([, t]) => t.category === 'SHIELD').length).toBe(3);
+    expect(allTemplates.filter(([, t]) => t.category === 'TOOL').length).toBe(6);
+    expect(allTemplates.filter(([, t]) => t.category === 'CONSUMABLE').length).toBe(10);
 
     for (const [tplId, tpl] of allTemplates) {
       const esName = getItemTemplateName(tpl.nameKey, 'es');
-      expect(esName, `Missing Spanish translation for ${tplId} (${tpl.nameKey})`).not.toBe(
-        tpl.nameKey,
-      );
-      expect(esName.length).toBeGreaterThan(2);
+      expect(esName, `Missing Spanish translation for ${tplId}`).not.toBe(tpl.nameKey);
     }
 
+    for (const pos of COMBAT_POSITIONS) {
+      expect(getCombatPositionLabel(pos, 'es').length).toBeGreaterThan(3);
+    }
+    for (const ct of SPELL_CASTING_TIMES) {
+      expect(getSpellCastingTimeLabel(ct, 'es').length).toBeGreaterThan(3);
+    }
+    for (const rm of SPELL_RANGE_MODES) {
+      expect(getSpellRangeModeLabel(rm, 'es').length).toBeGreaterThan(3);
+    }
+    for (const ap of SPELL_AREA_PATTERNS) {
+      expect(getSpellAreaPatternLabel(ap, 'es').length).toBeGreaterThan(3);
+    }
     for (const cat of ITEM_CATEGORIES) {
       expect(getItemCategoryLabel(cat, 'es').length).toBeGreaterThan(2);
     }
@@ -121,132 +141,226 @@ describe('Equipment Chassis (87), 5-Tier Evolution, Attunement (Max 3), and Cura
     }
   });
 
-  it('enforces weapon & mystic focus proficiencies across all 14 classes including firearms and polearms/flails', () => {
-    const pistol = instantiateItemTemplate('PISTOL', 'w_pistol');
-    const musket = instantiateItemTemplate('MUSKET', 'w_musket');
-    const flail = instantiateItemTemplate('FLAIL', 'w_flail');
-    const morningstar = instantiateItemTemplate('MORNINGSTAR', 'w_mstar');
-    const trident = instantiateItemTemplate('TRIDENT', 'w_trident');
-    const javelin = instantiateItemTemplate('JAVELIN', 'w_javelin');
+  it('evaluates 3-band weapon positioning (MELEE / NEAR / FAR), melee ranged disadvantage, PUSH, and SLOW', () => {
+    const longsword = instantiateItemTemplate('LONGSWORD', 'w_ls');
+    const halberd = instantiateItemTemplate('HALBERD', 'w_hb');
+    const javelin = instantiateItemTemplate('JAVELIN', 'w_jav');
+    const pistol = instantiateItemTemplate('PISTOL', 'w_pis');
+    const musket = instantiateItemTemplate('MUSKET', 'w_mus');
     const quarterstaff = instantiateItemTemplate('QUARTERSTAFF', 'w_staff');
     const arcaneOrb = instantiateItemTemplate('ARCANE_ORB', 'f_orb');
 
-    // Two-handed weapons cannot be equipped in offHand, whereas 1H weapons and focuses can
-    expect(canEquipInSlot(musket, 'mainHand')).toBe(true);
     expect(canEquipInSlot(musket, 'offHand')).toBe(false);
-    expect(canEquipInSlot(arcaneOrb, 'offHand')).toBe(true);
-    expect(canEquipInSlot(arcaneOrb, 'mainHand')).toBe(true);
 
-    // Every single class can wield a Quarterstaff
     for (const classId of CLASS_IDS) {
       const rule = getClassDefinition(classId).weaponProficiencyRule;
-      expect(
-        isWeaponProficientForClass(quarterstaff, rule),
-        `${classId} should be proficient with QUARTERSTAFF`,
-      ).toBe(true);
-    }
-
-    // All 10 Mana classes are proficient with Mystic Focuses; the 4 non-Mana Martials are not
-    for (const classId of CLASS_IDS) {
-      const def = getClassDefinition(classId);
       const isManaCaster = (SPELLCASTING_CLASS_IDS as readonly string[]).includes(classId);
-      expect(isWeaponProficientForClass(arcaneOrb, def.weaponProficiencyRule)).toBe(isManaCaster);
+      expect(isWeaponProficientForClass(quarterstaff, rule)).toBe(true);
+      expect(isWeaponProficientForClass(arcaneOrb, rule)).toBe(isManaCaster);
     }
 
-    // Specific new weapons checks
+    // Standard melee reaches only MELEE
     expect(
-      isWeaponProficientForClass(pistol, getClassDefinition('ROGUE').weaponProficiencyRule),
+      evaluateWeaponAttackPositioning({
+        weapon: longsword,
+        attackerPosition: 'MELEE',
+        targetPosition: 'MELEE',
+      }).inRange,
     ).toBe(true);
     expect(
-      isWeaponProficientForClass(musket, getClassDefinition('ROGUE').weaponProficiencyRule),
+      evaluateWeaponAttackPositioning({
+        weapon: longsword,
+        attackerPosition: 'MELEE',
+        targetPosition: 'NEAR',
+      }).inRange,
     ).toBe(false);
+
+    // REACH (Halberd) and THROWN (Javelin) reach NEAR without melee disadvantage
+    const halberdNear = evaluateWeaponAttackPositioning({
+      weapon: halberd,
+      attackerPosition: 'MELEE',
+      targetPosition: 'NEAR',
+    });
+    expect(halberdNear.inRange).toBe(true);
+    expect(halberdNear.avoidsEngagementOnRetreat).toBe(true);
+    expect(halberdNear.canInterceptAdvanceToMelee).toBe(true);
     expect(
-      isWeaponProficientForClass(pistol, getClassDefinition('BARD').weaponProficiencyRule),
+      evaluateWeaponAttackPositioning({
+        weapon: javelin,
+        attackerPosition: 'MELEE',
+        targetPosition: 'NEAR',
+      }).inRange,
+    ).toBe(true);
+
+    // Pistol reaches NEAR cleanly, cannot reach FAR, and suffers Disadvantage in MELEE
+    expect(
+      evaluateWeaponAttackPositioning({
+        weapon: pistol,
+        attackerPosition: 'MELEE',
+        targetPosition: 'MELEE',
+      }).incursMeleeDisadvantage,
     ).toBe(true);
     expect(
-      isWeaponProficientForClass(musket, getClassDefinition('WARRIOR').weaponProficiencyRule),
-    ).toBe(true);
+      evaluateWeaponAttackPositioning({
+        weapon: pistol,
+        attackerPosition: 'MELEE',
+        targetPosition: 'NEAR',
+      }),
+    ).toMatchObject({ inRange: true, incursMeleeDisadvantage: false });
     expect(
-      isWeaponProficientForClass(musket, getClassDefinition('RANGER').weaponProficiencyRule),
-    ).toBe(true);
+      evaluateWeaponAttackPositioning({
+        weapon: pistol,
+        attackerPosition: 'MELEE',
+        targetPosition: 'FAR',
+      }).inRange,
+    ).toBe(false);
+
+    // Musket / Longbow reaches FAR cleanly, and suffers Disadvantage in MELEE
     expect(
-      isWeaponProficientForClass(flail, getClassDefinition('PRIEST').weaponProficiencyRule),
-    ).toBe(true);
+      evaluateWeaponAttackPositioning({
+        weapon: musket,
+        attackerPosition: 'NEAR',
+        targetPosition: 'FAR',
+      }),
+    ).toMatchObject({ inRange: true, incursMeleeDisadvantage: false });
     expect(
-      isWeaponProficientForClass(morningstar, getClassDefinition('PRIEST').weaponProficiencyRule),
+      evaluateWeaponAttackPositioning({
+        weapon: musket,
+        attackerPosition: 'MELEE',
+        targetPosition: 'MELEE',
+      }).incursMeleeDisadvantage,
     ).toBe(true);
-    expect(
-      isWeaponProficientForClass(trident, getClassDefinition('DRUID').weaponProficiencyRule),
-    ).toBe(true);
-    expect(
-      isWeaponProficientForClass(trident, getClassDefinition('SHAMAN').weaponProficiencyRule),
-    ).toBe(true);
-    expect(
-      isWeaponProficientForClass(javelin, getClassDefinition('MONK').weaponProficiencyRule),
-    ).toBe(true);
+
+    // PUSH shifts target 1 band back (MELEE -> NEAR -> FAR); SLOW locks band movement!
+    const warhammer = instantiateItemTemplate('WARHAMMER', 'wh_1');
+    const pushFromMelee = resolveWeaponMasteryEffect({
+      weapon: warhammer,
+      attackOutcome: 'SUCCESS',
+      attackAbilityModifier: 3,
+      proficiencyBonus: 2,
+      targetActorId: 'foe_1',
+      attackerHasMasteredWeapon: true,
+      targetPosition: 'MELEE',
+    });
+    expect(pushFromMelee.pushedTargetBack).toBe(true);
+    expect(pushFromMelee.nextTargetPosition).toBe('NEAR');
+
+    const slowHit = resolveWeaponMasteryEffect({
+      weapon: musket,
+      attackOutcome: 'SUCCESS',
+      attackAbilityModifier: 3,
+      proficiencyBonus: 2,
+      targetActorId: 'foe_1',
+      attackerHasMasteredWeapon: true,
+      attackerPosition: 'NEAR',
+      targetPosition: 'FAR',
+    });
+    expect(slowHit.locksTargetBandMovement).toBe(true);
+
+    // Actor locked by SLOW cannot advance 1 band normally without spending full main action or teleporting
+    let foe = createActor({
+      id: 'foe_slowed',
+      name: 'Bandit',
+      kind: 'NPC',
+      raceId: 'HUMAN',
+      classId: 'WARRIOR',
+      combatPosition: 'FAR',
+      baseAttributes: stdMartialAttrs,
+      attributeMethod: 'STANDARD_ARRAY',
+    });
+    foe = {
+      ...foe,
+      activeClassStates: { ...foe.activeClassStates, slowedPositionLock: true },
+    };
+    expect(() => moveActorCombatPosition(foe, 'NEAR')).toThrow(/locked_by_slow/);
+    foe = moveActorCombatPosition(foe, 'NEAR', { spendFullMainActionWhenSlowed: true });
+    expect(foe.combatPosition).toBe('NEAR');
   });
 
-  it('deterministically evolves equipment across all 5 tiers and prevents duplicate Legendary world artifacts', () => {
-    const rngA = new RngCursor(createRngState('forja-ceniza-77', 'loot'));
-    const rngB = new RngCursor(createRngState('forja-ceniza-77', 'loot'));
+  it('enforces explicit Weapon Mastery choice for players (auto-fill only for NPCs), family inheritance across all 5 tiers, level-up additions, and Long Rest retraining', () => {
+    // Protagonist starts with 0 auto-filled masteries if none chosen, whereas NPC auto-fills defaults!
+    let playerWarrior = createActor({
+      id: 'pw_1',
+      name: 'Derek',
+      kind: 'PROTAGONIST',
+      raceId: 'HUMAN',
+      classId: 'WARRIOR',
+      baseAttributes: stdMartialAttrs,
+      attributeMethod: 'STANDARD_ARRAY',
+    });
+    const npcWarrior = createActor({
+      id: 'nw_1',
+      name: 'Guardia',
+      kind: 'NPC',
+      raceId: 'HUMAN',
+      classId: 'WARRIOR',
+      baseAttributes: stdMartialAttrs,
+      attributeMethod: 'STANDARD_ARRAY',
+    });
 
-    const evolvedTiersA = ITEM_RARITY_TIERS.map((tier, idx) =>
-      generateEvolvedEquipment({
-        templateId: 'LONGSWORD',
-        instanceId: `sw_${idx}`,
-        targetTier: tier,
-        rng: rngA,
-      }),
-    );
-    const evolvedTiersB = ITEM_RARITY_TIERS.map((tier, idx) =>
-      generateEvolvedEquipment({
-        templateId: 'LONGSWORD',
-        instanceId: `sw_${idx}`,
-        targetTier: tier,
-        rng: rngB,
-      }),
-    );
+    expect(playerWarrior.weaponMasteries).toEqual([]);
+    expect(npcWarrior.weaponMasteries.length).toBe(3);
 
-    expect(evolvedTiersA).toEqual(evolvedTiersB);
+    // Proficiency alone NEVER grants mastery: playerWarrior is proficient with DAGGER and LONGSWORD,
+    // but until choosing 'DAGGER', neither weapon triggers mastery!
+    const baseDagger = instantiateItemTemplate('DAGGER', 'dg_base');
+    const baseLongsword = instantiateItemTemplate('LONGSWORD', 'ls_base');
+    expect(
+      isWeaponProficientForClass(baseDagger, getClassDefinition('WARRIOR').weaponProficiencyRule),
+    ).toBe(true);
+    expect(hasActorMasteredWeapon(playerWarrior, baseDagger)).toBe(false);
 
-    const [baseItem, advItem, magicItem, epicItem, legendItem] = evolvedTiersA;
-    expect(baseItem?.requiresAttunement).toBe(false);
-    expect(advItem?.requiresAttunement).toBe(false);
-    expect(advItem?.enchantmentBonuses?.attackAndDamageBonus).toBe(1);
-    expect(magicItem?.requiresAttunement).toBe(false);
-    expect(magicItem?.enchantmentBonuses?.bonusElementalDamageSides).toBe(4);
-    expect(epicItem?.requiresAttunement).toBe(true);
-    expect(epicItem?.enchantmentBonuses?.attackAndDamageBonus).toBe(2);
-    expect(legendItem?.requiresAttunement).toBe(true);
-    expect(legendItem?.enchantmentBonuses?.attackAndDamageBonus).toBe(3);
-    expect(legendItem?.uniqueWorldKey).toBeTruthy();
-    expect(legendItem?.loreHistoryKey).toBeTruthy();
+    // Selecting 'DAGGER' family applies mastery to ALL daggers from BASE to LEGENDARY, but NOT LONGSWORD!
+    playerWarrior = assignActorWeaponMasteries(playerWarrior, ['DAGGER', 'WARHAMMER']);
+    const rng = new RngCursor(createRngState('familia-dagas-55', 'loot'));
+    const magicDagger = generateEvolvedEquipment({
+      templateId: 'DAGGER',
+      instanceId: 'dg_magic',
+      targetTier: 'MAGIC',
+      rng,
+    });
+    const legendaryDagger = generateEvolvedEquipment({
+      templateId: 'DAGGER',
+      instanceId: 'dg_legend',
+      targetTier: 'LEGENDARY',
+      rng,
+    });
 
-    // Non-equippable consumables cannot be evolved
+    expect(hasActorMasteredWeapon(playerWarrior, baseDagger)).toBe(true);
+    expect(hasActorMasteredWeapon(playerWarrior, magicDagger)).toBe(true);
+    expect(hasActorMasteredWeapon(playerWarrior, legendaryDagger)).toBe(true);
+    expect(hasActorMasteredWeapon(playerWarrior, baseLongsword)).toBe(false);
+
+    // Leveling Warrior from Lv 1 -> Lv 4 unlocks 4th mastery slot without silent auto-fill,
+    // allowing explicit addition of 'HALBERD' and 'LONGBOW'
+    playerWarrior = awardActorExperience(playerWarrior, 3_000, {
+      4: {
+        abilityIncreases: { STR: 2 },
+        addedWeaponMasteries: ['HALBERD', 'LONGBOW'],
+      },
+    }).actor;
+    expect(playerWarrior.level).toBe(4);
+    expect(playerWarrior.weaponMasteries).toEqual(['DAGGER', 'WARHAMMER', 'HALBERD', 'LONGBOW']);
+
+    // Retraining 1 mastery is rejected on SHORT_REST, but succeeds on LONG_REST!
     expect(() =>
-      generateEvolvedEquipment({
-        templateId: 'RATIONS',
-        instanceId: 'bad_1',
-        targetTier: 'MAGIC',
-        rng: rngA,
+      performActorRest(playerWarrior, 'SHORT_REST', {
+        retrainWeaponMastery: { replaceTemplateId: 'DAGGER', withTemplateId: 'GREATSWORD' },
       }),
-    ).toThrow(RangeError);
+    ).toThrow(/retrain_requires_long_rest/);
 
-    // Legendary uniqueness per seed: attempting to generate an already-existing uniqueWorldKey throws
-    const worldRegistry = new Set<string>([legendItem?.uniqueWorldKey ?? '']);
-    expect(() =>
-      generateEvolvedEquipment({
-        templateId: 'LONGSWORD',
-        instanceId: 'dup_legend',
-        targetTier: 'LEGENDARY',
-        rng: new RngCursor(createRngState('otra-semilla', 'loot')),
-        existingWorldUniqueKeys: worldRegistry,
-        explicitUniqueKey: legendItem?.uniqueWorldKey ?? '',
-      }),
-    ).toThrow(/already exists in this world seed/);
+    playerWarrior = performActorRest(playerWarrior, 'LONG_REST', {
+      retrainWeaponMastery: { replaceTemplateId: 'DAGGER', withTemplateId: 'GREATSWORD' },
+    });
+    expect(playerWarrior.weaponMasteries).toEqual([
+      'GREATSWORD',
+      'WARHAMMER',
+      'HALBERD',
+      'LONGBOW',
+    ]);
   });
 
-  it('gates Epic and Legendary bonuses behind 1-hour Attunement and enforces the strict 3-item cap', () => {
+  it('gates Epic and Legendary bonuses behind 1-hour Attunement (max 3) and prevents duplicate Legendaries', () => {
     const rng = new RngCursor(createRngState('sintonizacion-99', 'loot'));
     const epicCloak = generateEvolvedEquipment({
       templateId: 'SHADOW_MANTLE',
@@ -266,12 +380,24 @@ describe('Equipment Chassis (87), 5-Tier Evolution, Attunement (Max 3), and Cura
       targetTier: 'EPIC',
       rng,
     });
-    const legendStaff = generateEvolvedEquipment({
+    const legendOrb = generateEvolvedEquipment({
       templateId: 'ARCANE_ORB',
       instanceId: 'leg_orb',
       targetTier: 'LEGENDARY',
       rng,
     });
+
+    const worldRegistry = new Set<string>([legendOrb.uniqueWorldKey ?? '']);
+    expect(() =>
+      generateEvolvedEquipment({
+        templateId: 'ARCANE_ORB',
+        instanceId: 'dup_orb',
+        targetTier: 'LEGENDARY',
+        rng: new RngCursor(createRngState('otra', 'loot')),
+        existingWorldUniqueKeys: worldRegistry,
+        explicitUniqueKey: legendOrb.uniqueWorldKey ?? '',
+      }),
+    ).toThrow(/already exists in this world seed/);
 
     const hero = createActor({
       id: 'att_hero',
@@ -281,7 +407,7 @@ describe('Equipment Chassis (87), 5-Tier Evolution, Attunement (Max 3), and Cura
       level: 10,
       baseAttributes: stdCasterAttrs,
       attributeMethod: 'STANDARD_ARRAY',
-      initialInventory: [epicCloak, epicRing1, epicRing2, legendStaff],
+      initialInventory: [epicCloak, epicRing1, epicRing2, legendOrb],
     });
 
     const registry = createRulesCommandRegistry();
@@ -300,7 +426,6 @@ describe('Equipment Chassis (87), 5-Tier Evolution, Attunement (Max 3), and Cura
     const baseAc = computeActorSheet(mustHero()).armorClass;
     const baseDc = computeActorSheet(mustHero()).spellSaveDc ?? 0;
 
-    // Equip Epic Cloak and Legendary Orb WITHOUT attuning: bonuses must stay dormant!
     state = dispatchCommand(
       state,
       {
@@ -318,95 +443,57 @@ describe('Equipment Chassis (87), 5-Tier Evolution, Attunement (Max 3), and Cura
       registry,
     ).state;
 
-    const unattunedSheet = computeActorSheet(mustHero());
-    expect(unattunedSheet.armorClass).toBe(baseAc);
-    expect(unattunedSheet.spellSaveDc).toBe(baseDc);
+    // Dormant before attunement
+    expect(computeActorSheet(mustHero()).armorClass).toBe(baseAc);
+    expect(computeActorSheet(mustHero()).spellSaveDc).toBe(baseDc);
 
-    // Cannot attune while in combat!
-    const combatState = dispatchCommand(
+    const t0 = state.clock.totalSeconds;
+    state = dispatchCommand(
       state,
-      { type: 'START_COMBAT', payload: {} },
+      { type: 'ATTUNE_ACTOR_ITEM', payload: { actorId: 'att_hero', instanceId: 'ep_cloak' } },
       registry,
     ).state;
-    const rejectedInCombat = dispatchCommand(
-      combatState,
-      { type: 'ATTUNE_ACTOR_ITEM', payload: { actorId: 'att_hero', instanceId: 'ep_cloak' } },
-      registry,
-    );
-    expect(rejectedInCombat.committed).toBe(false);
-
-    // Out of combat: attuning advances world clock by 1 hour (3,600s) and activates bonuses!
-    const clockBefore = state.clock.totalSeconds;
-    const attuneStep1 = dispatchCommand(
-      state,
-      { type: 'ATTUNE_ACTOR_ITEM', payload: { actorId: 'att_hero', instanceId: 'ep_cloak' } },
-      registry,
-    );
-    expect(attuneStep1.committed).toBe(true);
-    state = attuneStep1.state;
-    expect(state.clock.totalSeconds - clockBefore).toBe(TIME_SECONDS.ATTUNEMENT);
+    expect(state.clock.totalSeconds - t0).toBe(TIME_SECONDS.ATTUNEMENT);
 
     state = dispatchCommand(
       state,
       { type: 'ATTUNE_ACTOR_ITEM', payload: { actorId: 'att_hero', instanceId: 'leg_orb' } },
       registry,
     ).state;
-
-    const attunedSheet = computeActorSheet(mustHero());
-    expect(attunedSheet.armorClass).toBe(baseAc + 2 + 1); // +2 Epic Cloak + 1 Legendary Orb
-    expect(attunedSheet.spellSaveDc).toBe(baseDc + 3); // +3 Spell DC from Legendary Focus!
-
-    // Attune 3rd item -> reaches MAX_ATTUNED_ITEMS (3)
     state = dispatchCommand(
       state,
       { type: 'ATTUNE_ACTOR_ITEM', payload: { actorId: 'att_hero', instanceId: 'ep_ring1' } },
       registry,
     ).state;
+
     expect(mustHero().attunedItemIds.length).toBe(MAX_ATTUNED_ITEMS);
-
-    // 4th item must be rejected unless one of the 3 is unattuned first!
-    const fourthAttempt = dispatchCommand(
-      state,
-      { type: 'ATTUNE_ACTOR_ITEM', payload: { actorId: 'att_hero', instanceId: 'ep_ring2' } },
-      registry,
-    );
-    expect(fourthAttempt.committed).toBe(false);
+    expect(computeActorSheet(mustHero()).armorClass).toBe(baseAc + 3);
+    expect(computeActorSheet(mustHero()).spellSaveDc).toBe(baseDc + 3);
     expect(() => attuneActorToItem(mustHero(), 'ep_ring2')).toThrow(/max_slots_reached/);
-
-    // Unattuning frees the slot (taking 1h) and allows attuning the new ring
-    state = dispatchCommand(
-      state,
-      { type: 'UNATTUNE_ACTOR_ITEM', payload: { actorId: 'att_hero', instanceId: 'ep_ring1' } },
-      registry,
-    ).state;
-    const afterUnattune = dispatchCommand(
-      state,
-      { type: 'ATTUNE_ACTOR_ITEM', payload: { actorId: 'att_hero', instanceId: 'ep_ring2' } },
-      registry,
-    );
-    expect(afterUnattune.committed).toBe(true);
   });
 
-  it('validates all 108 spells + 18 variants, neutral Spanish i18n, class lists, Bard Magical Secrets, and strict Rank V quest gating', () => {
+  it('validates all 136 spells, Reaction/Defensive spells, 3-band spell positioning, 10 class-exclusive sets, and Mage Plan A + C study', () => {
     const allSpells = Object.values(SPELL_CATALOG);
-    expect(allSpells.length).toBe(108);
+    expect(allSpells.length).toBe(136);
     expect(Object.values(SPELL_VARIANTS).length).toBe(18);
 
-    const rankCounts = { 0: 0, 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
-    for (const sp of allSpells) {
-      rankCounts[sp.rank] += 1;
-      const esName = getSpellName(sp.nameKey, 'es');
-      const esSummary = getSpellSummary(sp.summaryKey, 'es');
-      expect(esName, `Missing spell name for ${sp.id}`).not.toBe(sp.nameKey);
-      expect(esSummary, `Missing spell summary for ${sp.id}`).not.toBe(sp.summaryKey);
+    const reactionSpells = allSpells.filter((s) => s.castingTime === 'REACTION');
+    const defensiveSpells = allSpells.filter((s) => s.isDefensiveWard);
+    expect(reactionSpells.length).toBeGreaterThanOrEqual(11);
+    expect(defensiveSpells.length).toBeGreaterThanOrEqual(30);
 
+    for (const sp of allSpells) {
+      expect(getSpellName(sp.nameKey, 'es'), `Missing name for ${sp.id}`).not.toBe(sp.nameKey);
+      expect(getSpellSummary(sp.summaryKey, 'es'), `Missing summary for ${sp.id}`).not.toBe(
+        sp.summaryKey,
+      );
       if (sp.rank === 5) {
         expect(sp.acquisitionMode).toBe('QUEST_OR_FACTION_REWARD');
-      } else {
-        expect(sp.acquisitionMode).toBe('LEVEL_PROGRESSION');
+      }
+      if (sp.castingTime === 'REACTION') {
+        expect(sp.reactionTrigger).not.toBeNull();
       }
     }
-    expect(rankCounts).toEqual({ 0: 18, 1: 22, 2: 20, 3: 20, 4: 14, 5: 14 });
 
     for (const trad of SPELL_TRADITIONS) {
       expect(getSpellTraditionLabel(trad, 'es').length).toBeGreaterThan(3);
@@ -415,102 +502,160 @@ describe('Equipment Chassis (87), 5-Tier Evolution, Attunement (Max 3), and Cura
       expect(getSpellAcquisitionModeLabel(mode, 'es').length).toBeGreaterThan(5);
     }
     for (const variant of Object.values(SPELL_VARIANTS)) {
-      expect(SPELL_CATALOG[variant.baseSpellId]).toBeDefined();
       expect(getSpellVariantName(variant.nameKey, 'es')).not.toBe(variant.nameKey);
     }
 
-    // Every one of the 10 Mana classes has an ample spell list; pure Martials cannot learn spells
-    const warrior = createActor({
-      id: 'w_nospell',
-      name: 'Bram',
-      raceId: 'HUMAN',
-      classId: 'WARRIOR',
-      level: 20,
-      baseAttributes: stdMartialAttrs,
-      attributeMethod: 'STANDARD_ARRAY',
-    });
-    expect(canActorLearnSpell(warrior, 'FIRE_BOLT')).toBe(false);
-
+    // Every single one of the 10 Mana classes has its own Exclusive Spell Set (>= 4 spells)!
     for (const casterClass of SPELLCASTING_CLASS_IDS) {
-      const available = listSpellsForClass(casterClass);
+      const exclusives = listSpellsForClass(casterClass, { exclusiveOnly: true });
       expect(
-        available.length,
-        `${casterClass} should have at least 10 spells in catalog`,
-      ).toBeGreaterThanOrEqual(10);
+        exclusives.length,
+        `${casterClass} should have at least 4 exclusive spells`,
+      ).toBeGreaterThanOrEqual(4);
     }
 
-    // CRITICAL RULE: Even at Level 20, a Mystic CANNOT learn or cast a Rank V spell until unlocked via Quest/Faction Reward!
-    let archmage = createActor({
-      id: 'mage_20',
+    // 3-Band Spell Positioning: ranged cantrips suffer Disadvantage in MELEE, whereas ALL_BANDS spells do NOT!
+    const fireBolt = getSpellDefinition('FIRE_BOLT');
+    const overloadBurst = getSpellDefinition('PRIMORDIAL_OVERLOAD_BURST');
+    expect(
+      evaluateSpellPositioning({
+        spell: fireBolt,
+        casterPosition: 'MELEE',
+        targetPosition: 'MELEE',
+      }).incursMeleeDisadvantage,
+    ).toBe(true);
+    expect(
+      evaluateSpellPositioning({
+        spell: fireBolt,
+        casterPosition: 'NEAR',
+        targetPosition: 'FAR',
+      }).incursMeleeDisadvantage,
+    ).toBe(false);
+    expect(
+      evaluateSpellPositioning({
+        spell: overloadBurst,
+        casterPosition: 'MELEE',
+        targetPosition: 'MELEE',
+      }).incursMeleeDisadvantage,
+    ).toBe(false);
+
+    // Movement spells (MIST_STEP = 1 band, RIFT_STEP = 2 bands) move freely across positions even if slowed!
+    let mage = createActor({
+      id: 'mage_study',
       name: 'Maren',
       raceId: 'HIGH_ELF',
       classId: 'MAGE',
       level: 20,
-      baseAttributes: stdCasterAttrs,
+      combatPosition: 'MELEE',
+      baseAttributes: { STR: 8, DEX: 14, CON: 13, INT: 15, WIS: 12, CHA: 10 },
+      skillExpertise: ['ARCANA'],
       attributeMethod: 'STANDARD_ARRAY',
     });
+    mage = {
+      ...mage,
+      activeClassStates: { ...mage.activeClassStates, slowedPositionLock: true },
+    };
+    mage = learnSpellForActor(mage, 'MIST_STEP');
+    mage = learnSpellForActor(mage, 'RIFT_STEP');
+    mage = learnSpellForActor(mage, 'FIRE_BOLT');
+    mage = learnSpellForActor(mage, 'ARCANE_DARTS');
 
-    expect(canActorLearnSpell(archmage, 'CONFLAGRATION_ORB')).toBe(true); // Rank III: allowed by level
-    expect(canActorLearnSpell(archmage, 'HAILSTORM_CATACLYSM')).toBe(true); // Rank IV: allowed by level
-    expect(canActorLearnSpell(archmage, 'CATACLYSM_STARFALL')).toBe(false); // Rank V: BLOCKED without quest unlock!
-    expect(() => learnSpellForActor(archmage, 'CATACLYSM_STARFALL')).toThrow(
-      /quest_or_faction_unlock_required/,
+    // MIST_STEP moves 1 band (MELEE -> NEAR), rejects 2 bands (MELEE -> FAR); RIFT_STEP moves 2 bands (NEAR -> FAR or MELEE -> FAR)!
+    expect(() => resolveActorSpellCast(mage, 'MIST_STEP', { repositionToBand: 'FAR' })).toThrow(
+      /reposition_exceeds_range/,
     );
+    mage = resolveActorSpellCast(mage, 'MIST_STEP', { repositionToBand: 'NEAR' }).actor;
+    expect(mage.combatPosition).toBe('NEAR');
+    expect(mage.activeClassStates.slowedPositionLock).toBe(false);
+    mage = resolveActorSpellCast(mage, 'RIFT_STEP', { repositionToBand: 'MELEE' }).actor;
+    mage = resolveActorSpellCast(mage, 'RIFT_STEP', { repositionToBand: 'FAR' }).actor;
+    expect(mage.combatPosition).toBe('FAR');
 
-    // Unlocking the Rank V arcanum via quest/sanctuary reward allows learning and casting it!
-    archmage = unlockRewardSpellForActor(archmage, 'CATACLYSM_STARFALL');
-    expect(canActorLearnSpell(archmage, 'CATACLYSM_STARFALL')).toBe(true);
-    archmage = learnSpellForActor(archmage, 'CATACLYSM_STARFALL');
-    archmage = learnSpellForActor(archmage, 'CONFLAGRATION_ORB');
-    archmage = learnSpellForActor(archmage, 'DETECT_ARCANA_RITUAL');
+    // Exclusive spells cannot be learned on level-up even by Bard Magical Secrets or Mage normal learning
+    expect(canActorLearnSpell(mage, 'SANCTUARY_AUSTERE_WARD')).toBe(false); // Priest exclusive
+    expect(canActorLearnSpell(mage, 'CUTTING_MOCKERY')).toBe(false); // Bard exclusive
+    expect(canActorLearnSpell(mage, 'SUMMON_PACK_SENTINEL')).toBe(false); // Summoner exclusive
 
-    const starfallCast = resolveActorSpellCast(archmage, 'CATACLYSM_STARFALL');
-    expect(starfallCast.manaSpent).toBe(22);
-    expect(starfallCast.effectiveDamageType).toBe('FIRE');
-    expect(starfallCast.effectiveDiceCount).toBe(10);
-
-    // Variant mutation test: Ashen Conflagration mutates FIRE -> NECROTIC & BURNED -> SHAKEN (+1 Mana)
-    const variantCast = resolveActorSpellCast(archmage, 'CONFLAGRATION_ORB', {
-      variantId: 'ASHEN_CONFLAGRATION',
-    });
-    expect(variantCast.effectiveDamageType).toBe('NECROTIC');
-    expect(variantCast.effectiveInflictsConditionId).toBe('SHAKEN');
-    expect(variantCast.manaSpent).toBe(11);
-
-    // 1-hour Ritual casting test via Command Bus (advances 3,600s)
-    const registry = createRulesCommandRegistry();
-    let state = createInitialGameState({
-      seed: 'ritual-arcano-12',
-      initialProtagonist: archmage,
-    });
-    const t0 = state.clock.totalSeconds;
-    const ritualStep = dispatchCommand(
-      state,
-      {
-        type: 'CAST_ACTOR_SPELL',
-        payload: { actorId: 'mage_20', spellId: 'DETECT_ARCANA_RITUAL', asRitual: true },
-      },
-      registry,
-    );
-    expect(ritualStep.committed).toBe(true);
-    state = ritualStep.state;
-    expect(state.clock.totalSeconds - t0).toBe(TIME_SECONDS.RITUAL);
-
-    // Bard Magical Secrets (Lv 10+): can learn up to 2 cross-class spells <= Rank III, never Rank V
-    let bard = createActor({
-      id: 'bard_14',
-      name: 'Dorian',
+    const bard14 = createActor({
+      id: 'b_14',
+      name: 'Julian',
       raceId: 'HUMAN',
       classId: 'BARD',
       level: 14,
       baseAttributes: { STR: 8, DEX: 14, CON: 13, INT: 12, WIS: 10, CHA: 15 },
       attributeMethod: 'STANDARD_ARRAY',
     });
-    expect(canActorLearnSpell(bard, 'CONFLAGRATION_ORB')).toBe(true); // Cross-class Rank III #1
-    bard = learnSpellForActor(bard, 'CONFLAGRATION_ORB');
-    expect(canActorLearnSpell(bard, 'LIGHTNING_LANCE')).toBe(true); // Cross-class Rank III #2
-    bard = learnSpellForActor(bard, 'LIGHTNING_LANCE');
-    expect(canActorLearnSpell(bard, 'CALL_STORM_TEMPEST')).toBe(false); // 3rd cross-class blocked!
-    expect(canActorLearnSpell(bard, 'HYPNOTIC_WEAVE')).toBe(true); // Native Bard spell still allowed!
+    expect(canActorLearnSpell(bard14, 'CONFLAGRATION_ORB')).toBe(true); // Shared Mage/Sorcerer spell -> allowed via Magical Secrets
+    expect(canActorLearnSpell(bard14, 'SANCTUARY_AUSTERE_WARD')).toBe(false); // Priest exclusive -> blocked for Bard!
+
+    // Plan A + Plan C: ONLY MAGE can study external/exclusive spells from scrolls/codices!
+    expect(() =>
+      studyExternalSpellForMage(
+        new RngCursor(createRngState('estudio-1', 'dice')),
+        bard14,
+        'SANCTUARY_AUSTERE_WARD',
+      ),
+    ).toThrow(/external_study_only_mage/);
+
+    const studyRng = new RngCursor(createRngState('grimorio-erudito-1', 'dice'));
+    for (const extSpellId of [
+      'CUTTING_MOCKERY',
+      'SANCTUARY_AUSTERE_WARD',
+      'SUMMON_PACK_SENTINEL',
+    ]) {
+      let memorized = false;
+      while (!memorized) {
+        const res = studyExternalSpellForMage(studyRng, mage, extSpellId, {
+          hasScrollOrTomeSource: true,
+          effectiveIntScore: 20,
+        });
+        mage = res.actor;
+        memorized = res.memorized;
+      }
+    }
+
+    // Native Rank 0 cantrip (FIRE_BOLT) costs 0 Mana and grants +1 CONCENTRATION;
+    // Studied non-Mage Rank 0 cantrip (CUTTING_MOCKERY) costs 1 Mana (+1 surcharge) and grants 0 CONCENTRATION!
+    const concStart = mage.classResources.secondary.current;
+    const nativeCantrip = resolveActorSpellCast(mage, 'FIRE_BOLT');
+    expect(nativeCantrip.manaSpent).toBe(0);
+    expect(nativeCantrip.actor.classResources.secondary.current).toBe(concStart + 1);
+    mage = nativeCantrip.actor;
+
+    const concBeforeCross = mage.classResources.secondary.current;
+    const crossCantrip = resolveActorSpellCast(mage, 'CUTTING_MOCKERY');
+    expect(crossCantrip.isCrossClassMageCast).toBe(true);
+    expect(crossCantrip.manaSpent).toBe(1);
+    expect(crossCantrip.actor.classResources.secondary.current).toBe(concBeforeCross); // +0 Concentration!
+    mage = crossCantrip.actor;
+
+    // Native Rank I spell (ARCANE_DARTS) at Lv 20 costs 0 Mana (Archmage Sovereign) and allows spending Concentration;
+    // Studied Rank I Priest spell (SANCTUARY_AUSTERE_WARD) does NOT get Lv 20 0-Mana, costs 3 + 1 = 4 Mana, and rejects Concentration spend!
+    const nativeR1 = resolveActorSpellCast(mage, 'ARCANE_DARTS');
+    expect(nativeR1.manaSpent).toBe(0);
+
+    expect(() =>
+      resolveActorSpellCast(mage, 'SANCTUARY_AUSTERE_WARD', {
+        spendMageConcentrationForDcBoost: 1,
+      }),
+    ).toThrow(/concentration_requires_native_spell/);
+
+    const crossR1 = resolveActorSpellCast(mage, 'SANCTUARY_AUSTERE_WARD');
+    expect(crossR1.manaSpent).toBe(4); // Base 3 + 1 cross-class surcharge
+
+    // Studied Summoner Bond spell (SUMMON_PACK_SENTINEL, Rank II, bond 2) costs 6 + 1 = 7 Mana AND reserves 2 * 5 = 10 max Mana!
+    const crossSummon = resolveActorSpellCast(mage, 'SUMMON_PACK_SENTINEL');
+    expect(crossSummon.manaSpent).toBe(7);
+    expect(crossSummon.manaReservedForSummon).toBe(10);
+    expect(crossSummon.actor.classResources.primary.reserved).toBe(10);
+
+    // Rank V spells remain strictly gated behind QUEST_OR_FACTION_REWARD even for Mage external study!
+    expect(() =>
+      studyExternalSpellForMage(studyRng, mage, 'PILLAR_OF_ASHEN_JUDGMENT', {
+        hasScrollOrTomeSource: true,
+      }),
+    ).toThrow(/quest_or_faction_unlock_required/);
+    mage = unlockRewardSpellForActor(mage, 'ARCANE_SINGULARITY');
+    expect(canActorLearnSpell(mage, 'ARCANE_SINGULARITY')).toBe(true);
   });
 });

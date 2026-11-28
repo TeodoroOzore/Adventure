@@ -263,6 +263,33 @@ export type EquipmentSlot = (typeof EQUIPMENT_SLOTS)[number];
 
 export const MAX_ATTUNED_ITEMS = 3 as const;
 
+export const COMBAT_POSITIONS = ['MELEE', 'NEAR', 'FAR'] as const;
+export type CombatPosition = (typeof COMBAT_POSITIONS)[number];
+
+export const SPELL_CASTING_TIMES = ['ACTION', 'BONUS_ACTION', 'REACTION', 'RITUAL_ONLY'] as const;
+export type SpellCastingTime = (typeof SPELL_CASTING_TIMES)[number];
+
+export const SPELL_RANGE_MODES = [
+  'SELF',
+  'MELEE_TOUCH',
+  'SHORT_NEAR',
+  'LONG_FAR',
+  'ALL_BANDS',
+] as const;
+export type SpellRangeMode = (typeof SPELL_RANGE_MODES)[number];
+
+export const SPELL_AREA_PATTERNS = [
+  'SINGLE',
+  'CLEAVE_2',
+  'CONE_MELEE',
+  'BAND_BLAST',
+  'LINE_PIERCE',
+  'BARRIER_BETWEEN_BANDS',
+  'ALL_ENEMIES',
+  'REPOSITION',
+] as const;
+export type SpellAreaPattern = (typeof SPELL_AREA_PATTERNS)[number];
+
 export const SPELL_TRADITIONS = [
   'EVOCATION',
   'ABJURATION',
@@ -344,6 +371,7 @@ export interface ActorActiveClassStates {
   readonly suppressedRegenUntilSecond: number | null;
   readonly vexAdvantageTargetId: string | null;
   readonly sappedNextAttackDisadvantage: boolean;
+  readonly slowedPositionLock: boolean;
 }
 
 export interface ActorState {
@@ -357,6 +385,7 @@ export interface ActorState {
   readonly subclassOrPactId: string | null;
   readonly level: number;
   readonly experiencePoints: number;
+  readonly combatPosition: CombatPosition;
   readonly baseAttributes: AbilityScores;
   readonly chosenRacialAttributes: readonly AbilityId[];
   readonly attributeMethod: AttributeGenerationMethod;

@@ -4,6 +4,7 @@ import type {
   CalendarSnapshot,
   ClassId,
   ClassResourceId,
+  CombatPosition,
   D20CheckResult,
   DamageType,
   EquipmentSlot,
@@ -18,6 +19,9 @@ import type {
   RollOutcome,
   SkillId,
   SpellAcquisitionMode,
+  SpellAreaPattern,
+  SpellCastingTime,
+  SpellRangeMode,
   SpellTradition,
   SupportedLocale,
   WeaponCategory,
@@ -130,6 +134,16 @@ export function getWeaponMasteryLabel(
   switch (locale) {
     case 'es':
       return esCharacterDictionary.weaponMasteries[masteryId];
+  }
+}
+
+export function getCombatPositionLabel(
+  position: CombatPosition,
+  locale: SupportedLocale = DEFAULT_LOCALE,
+): string {
+  switch (locale) {
+    case 'es':
+      return esCharacterDictionary.combatPositions[position];
   }
 }
 
@@ -335,6 +349,36 @@ export function getSpellAcquisitionModeLabel(
   switch (locale) {
     case 'es':
       return esSpellsDictionary.acquisitionModes[mode];
+  }
+}
+
+export function getSpellCastingTimeLabel(
+  castingTime: SpellCastingTime,
+  locale: SupportedLocale = DEFAULT_LOCALE,
+): string {
+  switch (locale) {
+    case 'es':
+      return esSpellsDictionary.castingTimes[castingTime];
+  }
+}
+
+export function getSpellRangeModeLabel(
+  rangeMode: SpellRangeMode,
+  locale: SupportedLocale = DEFAULT_LOCALE,
+): string {
+  switch (locale) {
+    case 'es':
+      return esSpellsDictionary.rangeModes[rangeMode];
+  }
+}
+
+export function getSpellAreaPatternLabel(
+  areaPattern: SpellAreaPattern,
+  locale: SupportedLocale = DEFAULT_LOCALE,
+): string {
+  switch (locale) {
+    case 'es':
+      return esSpellsDictionary.areaPatterns[areaPattern];
   }
 }
 

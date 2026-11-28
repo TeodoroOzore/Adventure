@@ -30,10 +30,10 @@
     "semantic_hash": "0a53c401fcdd4a08a50d0cdba0c76c8a"
   },
   "src/i18n/index.ts": {
-    "mtime": 1795824594.6438782,
-    "seen": 1795824717.0487342,
-    "ast_hash": "9c1341d074c1fe1d4e3c2c7663c5a49e",
-    "semantic_hash": "9c1341d074c1fe1d4e3c2c7663c5a49e"
+    "mtime": 1795842093.5017142,
+    "seen": 1795842332.0169442,
+    "ast_hash": "be67c79522eef7cca2ec60108b280a93",
+    "semantic_hash": "be67c79522eef7cca2ec60108b280a93"
   },
   "src/index.ts": {
     "mtime": 1795722877.9693842,
@@ -144,22 +144,22 @@
     "semantic_hash": "c3054a4e758d7c2b4b9469012f927518"
   },
   "src/core/contracts/actor.ts": {
-    "mtime": 1795824640.7245345,
-    "seen": 1795824717.0487096,
-    "ast_hash": "a43c2965a92981d226ff506ec70f93c4",
-    "semantic_hash": "a43c2965a92981d226ff506ec70f93c4"
+    "mtime": 1795841480.13591,
+    "seen": 1795842332.016922,
+    "ast_hash": "944b72fce7860a8d938551af403ae98e",
+    "semantic_hash": "944b72fce7860a8d938551af403ae98e"
   },
   "src/i18n/es/character.json": {
-    "mtime": 1795806052.435991,
-    "seen": 1795824717.0487254,
-    "ast_hash": "15832613fdbe58222dce75e885593908",
-    "semantic_hash": "15832613fdbe58222dce75e885593908"
+    "mtime": 1795842083.7166605,
+    "seen": 1795842332.0169368,
+    "ast_hash": "ee7bdb5560fe6d406ba9899e6e2d5c39",
+    "semantic_hash": "ee7bdb5560fe6d406ba9899e6e2d5c39"
   },
   "src/rules/actor/index.ts": {
-    "mtime": 1795824640.7959275,
-    "seen": 1795824717.048741,
-    "ast_hash": "893ef94fc5928fe10938aea84808dc64",
-    "semantic_hash": "893ef94fc5928fe10938aea84808dc64"
+    "mtime": 1795842128.3478074,
+    "seen": 1795842332.016951,
+    "ast_hash": "96bb80184e193059c9e445cbdd0553f2",
+    "semantic_hash": "96bb80184e193059c9e445cbdd0553f2"
   },
   "src/rules/ancestries/index.ts": {
     "mtime": 1795804472.6607769,
@@ -210,16 +210,16 @@
     "semantic_hash": "608104a3e07f924a6389e3f2511664a0"
   },
   "src/rules/classes/resources-and-mechanics.ts": {
-    "mtime": 1795804472.6847541,
-    "seen": 1795804591.994847,
-    "ast_hash": "d4fa6b00c44d9a7eaa97b55b150c7d56",
-    "semantic_hash": "d4fa6b00c44d9a7eaa97b55b150c7d56"
+    "mtime": 1795842128.257355,
+    "seen": 1795842332.0169578,
+    "ast_hash": "f13f8214f905834df82b9bc2ada46bd4",
+    "semantic_hash": "f13f8214f905834df82b9bc2ada46bd4"
   },
   "src/rules/damage-and-weapons/index.ts": {
-    "mtime": 1795824154.4266334,
-    "seen": 1795824717.048758,
-    "ast_hash": "f46a2882e53c8fbcb91b89391a01dd6a",
-    "semantic_hash": "f46a2882e53c8fbcb91b89391a01dd6a"
+    "mtime": 1795841482.2631798,
+    "seen": 1795842332.0169609,
+    "ast_hash": "4bc32c45ae064c83e7b44e47c40fc305",
+    "semantic_hash": "4bc32c45ae064c83e7b44e47c40fc305"
   },
   "src/rules/progression/index.ts": {
     "mtime": 1795803783.299203,
@@ -252,10 +252,10 @@
     "semantic_hash": "a979280853f280832fdfb839b9e17572"
   },
   "src/i18n/es/spells.json": {
-    "mtime": 1795824541.1905806,
-    "seen": 1795824717.0487282,
-    "ast_hash": "d84cd9575277207b3d95afc0719e1aaf",
-    "semantic_hash": "d84cd9575277207b3d95afc0719e1aaf"
+    "mtime": 1795842086.4369764,
+    "seen": 1795842332.0169406,
+    "ast_hash": "d967c700573b3e1d75a5690e24ab6396",
+    "semantic_hash": "d967c700573b3e1d75a5690e24ab6396"
   },
   "src/rules/equipment-evolution/index.ts": {
     "mtime": 1795824640.7425048,
@@ -264,15 +264,15 @@
     "semantic_hash": "777f6c8e77d7ef2fcee61cd6164515ba"
   },
   "src/rules/spells/index.ts": {
-    "mtime": 1795824640.7781608,
-    "seen": 1795824717.0487678,
-    "ast_hash": "533f8bf61ab0f693e3bf64a6b5f5925e",
-    "semantic_hash": "533f8bf61ab0f693e3bf64a6b5f5925e"
+    "mtime": 1795842128.3438737,
+    "seen": 1795842332.016971,
+    "ast_hash": "a183a664f047250f98324da039b566fc",
+    "semantic_hash": "a183a664f047250f98324da039b566fc"
   },
   "tests/equipment-and-spells.test.ts": {
-    "mtime": 1795824640.7801745,
-    "seen": 1795824717.0487783,
-    "ast_hash": "722022e25b546cd6b23f70e0dc8f7a19",
-    "semantic_hash": "722022e25b546cd6b23f70e0dc8f7a19"
+    "mtime": 1795842276.3909528,
+    "seen": 1795842332.016981,
+    "ast_hash": "c8b16657d025e764f405b625e96b442d",
+    "semantic_hash": "c8b16657d025e764f405b625e96b442d"
   }
 }
