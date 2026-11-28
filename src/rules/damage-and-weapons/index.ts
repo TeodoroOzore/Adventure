@@ -103,6 +103,12 @@ export function isWeaponProficientForClass(
   item: InventoryItem,
   rule: ClassWeaponProficiencyRule,
 ): boolean {
+  if (item.category === 'FOCUS') {
+    return (
+      rule.specificTemplateIds.includes(item.templateId) ||
+      rule.categories.includes('ARCANE_FOCUS_STAFF')
+    );
+  }
   if (item.category !== 'WEAPON') {
     return true;
   }

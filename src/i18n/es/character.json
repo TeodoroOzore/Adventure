@@ -43,13 +43,13 @@
     "ARCANE": "Arcano"
   },
   "weaponMasteries": {
-    "CLEAVE": "Hendidura",
-    "GRAZE": "Roce",
-    "NICK": "Muesca",
-    "PUSH": "Empujón",
+    "CLEAVE": "Hender",
+    "GRAZE": "Rozar",
+    "NICK": "Muescar",
+    "PUSH": "Empujar",
     "SAP": "Socavar",
     "SLOW": "Ralentizar",
-    "TOPPLE": "Derribo",
+    "TOPPLE": "Derribar",
     "VEX": "Hostigar"
   },
   "classResources": {

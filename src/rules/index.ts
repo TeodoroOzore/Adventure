@@ -18,8 +18,10 @@ export * from './classes/resources-and-mechanics.js';
 export * from './conditions/index.js';
 export * from './damage-and-weapons/index.js';
 export * from './dice/index.js';
+export * from './equipment-evolution/index.js';
 export * from './inventory/index.js';
 export * from './progression/index.js';
+export * from './spells/index.js';
 
 export function createRulesCommandRegistry() {
   const registry = createCoreCommandRegistry();

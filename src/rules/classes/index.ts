@@ -73,7 +73,7 @@ export const CLASS_CATALOG: Readonly<Record<ClassId, ClassDefinition>> = {
     weaponProficiencyRule: {
       categories: ['SIMPLE_MELEE', 'SIMPLE_RANGED', 'MARTIAL_MELEE', 'MARTIAL_RANGED', 'NATURAL'],
       allowsMartialFinesseOrLight: true,
-      specificTemplateIds: [],
+      specificTemplateIds: ['QUARTERSTAFF'],
     },
     defaultWeaponMasteryTemplates: [
       'LONGSWORD',
@@ -123,7 +123,7 @@ export const CLASS_CATALOG: Readonly<Record<ClassId, ClassDefinition>> = {
     weaponProficiencyRule: {
       categories: ['SIMPLE_MELEE', 'SIMPLE_RANGED'],
       allowsMartialFinesseOrLight: true,
-      specificTemplateIds: ['HAND_CROSSBOW'],
+      specificTemplateIds: ['QUARTERSTAFF', 'HAND_CROSSBOW', 'PISTOL'],
     },
     defaultWeaponMasteryTemplates: ['DAGGER', 'RAPIER', 'SHORTBOW'],
     armorProficiencies: ['CLOTHING', 'LIGHT'],
@@ -157,9 +157,9 @@ export const CLASS_CATALOG: Readonly<Record<ClassId, ClassDefinition>> = {
     defaultSkillProficiencies: ['ACROBATICS', 'INSIGHT', 'STEALTH'],
     initialExpertiseCount: 0,
     weaponProficiencyRule: {
-      categories: ['SIMPLE_MELEE', 'SIMPLE_RANGED', 'ARCANE_FOCUS_STAFF', 'NATURAL'],
+      categories: ['SIMPLE_MELEE', 'SIMPLE_RANGED', 'NATURAL'],
       allowsMartialFinesseOrLight: true,
-      specificTemplateIds: [],
+      specificTemplateIds: ['QUARTERSTAFF'],
     },
     defaultWeaponMasteryTemplates: ['QUARTERSTAFF', 'SHORTSWORD'],
     armorProficiencies: ['CLOTHING'],
@@ -199,7 +199,7 @@ export const CLASS_CATALOG: Readonly<Record<ClassId, ClassDefinition>> = {
     weaponProficiencyRule: {
       categories: ['SIMPLE_MELEE', 'SIMPLE_RANGED', 'MARTIAL_MELEE', 'MARTIAL_RANGED', 'NATURAL'],
       allowsMartialFinesseOrLight: true,
-      specificTemplateIds: [],
+      specificTemplateIds: ['QUARTERSTAFF'],
     },
     defaultWeaponMasteryTemplates: ['GREATAXE', 'MAUL', 'HANDAXE', 'BATTLEAXE'],
     armorProficiencies: ['CLOTHING', 'LIGHT', 'MEDIUM'],
@@ -273,7 +273,7 @@ export const CLASS_CATALOG: Readonly<Record<ClassId, ClassDefinition>> = {
     weaponProficiencyRule: {
       categories: ['SIMPLE_MELEE', 'SIMPLE_RANGED', 'ARCANE_FOCUS_STAFF'],
       allowsMartialFinesseOrLight: false,
-      specificTemplateIds: ['WARHAMMER'],
+      specificTemplateIds: ['WARHAMMER', 'FLAIL', 'MORNINGSTAR'],
     },
     defaultWeaponMasteryTemplates: [],
     armorProficiencies: ['CLOTHING', 'LIGHT', 'MEDIUM'],
@@ -415,7 +415,7 @@ export const CLASS_CATALOG: Readonly<Record<ClassId, ClassDefinition>> = {
     weaponProficiencyRule: {
       categories: ['SIMPLE_MELEE', 'SIMPLE_RANGED', 'ARCANE_FOCUS_STAFF', 'NATURAL'],
       allowsMartialFinesseOrLight: false,
-      specificTemplateIds: ['SCIMITAR'],
+      specificTemplateIds: ['SCIMITAR', 'TRIDENT'],
     },
     defaultWeaponMasteryTemplates: [],
     armorProficiencies: ['CLOTHING', 'LIGHT', 'MEDIUM'],
@@ -447,7 +447,13 @@ export const CLASS_CATALOG: Readonly<Record<ClassId, ClassDefinition>> = {
     defaultSkillProficiencies: ['PERSUASION', 'RELIGION', 'ATHLETICS'],
     initialExpertiseCount: 0,
     weaponProficiencyRule: {
-      categories: ['SIMPLE_MELEE', 'SIMPLE_RANGED', 'MARTIAL_MELEE', 'MARTIAL_RANGED'],
+      categories: [
+        'SIMPLE_MELEE',
+        'SIMPLE_RANGED',
+        'MARTIAL_MELEE',
+        'MARTIAL_RANGED',
+        'ARCANE_FOCUS_STAFF',
+      ],
       allowsMartialFinesseOrLight: true,
       specificTemplateIds: [],
     },
@@ -482,7 +488,13 @@ export const CLASS_CATALOG: Readonly<Record<ClassId, ClassDefinition>> = {
     defaultSkillProficiencies: ['SURVIVAL', 'PERCEPTION', 'NATURE'],
     initialExpertiseCount: 1,
     weaponProficiencyRule: {
-      categories: ['SIMPLE_MELEE', 'SIMPLE_RANGED', 'MARTIAL_MELEE', 'MARTIAL_RANGED'],
+      categories: [
+        'SIMPLE_MELEE',
+        'SIMPLE_RANGED',
+        'MARTIAL_MELEE',
+        'MARTIAL_RANGED',
+        'ARCANE_FOCUS_STAFF',
+      ],
       allowsMartialFinesseOrLight: true,
       specificTemplateIds: [],
     },
@@ -523,7 +535,14 @@ export const CLASS_CATALOG: Readonly<Record<ClassId, ClassDefinition>> = {
     weaponProficiencyRule: {
       categories: ['SIMPLE_MELEE', 'SIMPLE_RANGED', 'ARCANE_FOCUS_STAFF'],
       allowsMartialFinesseOrLight: false,
-      specificTemplateIds: ['BATTLEAXE', 'WARHAMMER', 'LONGSWORD'],
+      specificTemplateIds: [
+        'BATTLEAXE',
+        'WARHAMMER',
+        'LONGSWORD',
+        'FLAIL',
+        'MORNINGSTAR',
+        'TRIDENT',
+      ],
     },
     defaultWeaponMasteryTemplates: ['BATTLEAXE', 'QUARTERSTAFF'],
     armorProficiencies: ['CLOTHING', 'LIGHT', 'MEDIUM'],
@@ -555,9 +574,9 @@ export const CLASS_CATALOG: Readonly<Record<ClassId, ClassDefinition>> = {
     defaultSkillProficiencies: ['PERSUASION', 'DECEPTION', 'PERFORMANCE', 'INSIGHT'],
     initialExpertiseCount: 2,
     weaponProficiencyRule: {
-      categories: ['SIMPLE_MELEE', 'SIMPLE_RANGED'],
+      categories: ['SIMPLE_MELEE', 'SIMPLE_RANGED', 'ARCANE_FOCUS_STAFF'],
       allowsMartialFinesseOrLight: true,
-      specificTemplateIds: ['LONGSWORD', 'HAND_CROSSBOW'],
+      specificTemplateIds: ['LONGSWORD', 'HAND_CROSSBOW', 'PISTOL'],
     },
     defaultWeaponMasteryTemplates: ['RAPIER', 'SCIMITAR'],
     armorProficiencies: ['CLOTHING', 'LIGHT'],

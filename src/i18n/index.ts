@@ -1,20 +1,32 @@
 import type {
   AbilityId,
+  ArmorWeightClass,
   CalendarSnapshot,
   ClassId,
   ClassResourceId,
   D20CheckResult,
   DamageType,
+  EquipmentSlot,
   FallenHeroMemorial,
+  InventoryItem,
+  ItemCategory,
+  ItemMaterialId,
+  ItemRarityTier,
   LifeState,
   RaceCategoryId,
   RaceId,
   RollOutcome,
   SkillId,
+  SpellAcquisitionMode,
+  SpellTradition,
   SupportedLocale,
+  WeaponCategory,
   WeaponMasteryId,
+  WeaponProperty,
 } from '../core/index.js';
 import esCharacterDictionary from './es/character.json' with { type: 'json' };
+import esItemsDictionary from './es/items.json' with { type: 'json' };
+import esSpellsDictionary from './es/spells.json' with { type: 'json' };
 import esSystemDictionary from './es/system.json' with { type: 'json' };
 
 /**
@@ -173,6 +185,188 @@ export function getConditionLabel(
     case 'es': {
       const dict = esCharacterDictionary.conditions as Readonly<Record<string, string>>;
       return dict[conditionId] ?? conditionId;
+    }
+  }
+}
+
+export function getItemCategoryLabel(
+  category: ItemCategory,
+  locale: SupportedLocale = DEFAULT_LOCALE,
+): string {
+  switch (locale) {
+    case 'es':
+      return esItemsDictionary.itemCategories[category];
+  }
+}
+
+export function getEquipmentSlotLabel(
+  slot: EquipmentSlot,
+  locale: SupportedLocale = DEFAULT_LOCALE,
+): string {
+  switch (locale) {
+    case 'es':
+      return esItemsDictionary.equipmentSlots[slot];
+  }
+}
+
+export function getArmorWeightClassLabel(
+  weightClass: ArmorWeightClass,
+  locale: SupportedLocale = DEFAULT_LOCALE,
+): string {
+  switch (locale) {
+    case 'es':
+      return esItemsDictionary.armorWeightClasses[weightClass];
+  }
+}
+
+export function getWeaponCategoryLabel(
+  category: WeaponCategory,
+  locale: SupportedLocale = DEFAULT_LOCALE,
+): string {
+  switch (locale) {
+    case 'es':
+      return esItemsDictionary.weaponCategories[category];
+  }
+}
+
+export function getWeaponPropertyLabel(
+  property: WeaponProperty,
+  locale: SupportedLocale = DEFAULT_LOCALE,
+): string {
+  switch (locale) {
+    case 'es':
+      return esItemsDictionary.weaponProperties[property];
+  }
+}
+
+export function getItemRarityLabel(
+  tier: ItemRarityTier,
+  locale: SupportedLocale = DEFAULT_LOCALE,
+): string {
+  switch (locale) {
+    case 'es':
+      return esItemsDictionary.rarityTiers[tier];
+  }
+}
+
+export function getItemMaterialLabel(
+  materialId: ItemMaterialId,
+  locale: SupportedLocale = DEFAULT_LOCALE,
+): string {
+  switch (locale) {
+    case 'es':
+      return esItemsDictionary.materials[materialId];
+  }
+}
+
+export function getItemTemplateName(
+  nameKey: string,
+  locale: SupportedLocale = DEFAULT_LOCALE,
+): string {
+  switch (locale) {
+    case 'es': {
+      const templates = esItemsDictionary.templates as Readonly<Record<string, string>>;
+      return templates[nameKey] ?? nameKey;
+    }
+  }
+}
+
+export function formatInventoryItemDisplayName(
+  item: InventoryItem,
+  locale: SupportedLocale = DEFAULT_LOCALE,
+): string {
+  switch (locale) {
+    case 'es': {
+      const baseName = getItemTemplateName(item.nameKey, locale);
+      if (item.customProperNameKey !== undefined && item.customProperNameKey !== null) {
+        const epicDict = esItemsDictionary.epicNames as Readonly<Record<string, string>>;
+        const legendDict = esItemsDictionary.legendaryNames as Readonly<Record<string, string>>;
+        const proper =
+          legendDict[item.customProperNameKey] ??
+          epicDict[item.customProperNameKey] ??
+          item.customProperNameKey;
+        return `${proper} (${baseName})`;
+      }
+      const tier = item.rarityTier ?? 'BASE';
+      if (tier === 'ADVANCED' && item.materialId !== undefined && item.materialId !== null) {
+        return `${baseName} de ${getItemMaterialLabel(item.materialId, locale)}`;
+      }
+      if (tier === 'MAGIC') {
+        const elem =
+          item.enchantmentBonuses?.bonusElementalDamageType ??
+          item.enchantmentBonuses?.grantedResistance ??
+          null;
+        if (elem !== null) {
+          return `${baseName} de ${getDamageTypeLabel(elem, locale)}`;
+        }
+        return `${baseName} (${getItemRarityLabel('MAGIC', locale)})`;
+      }
+      return baseName;
+    }
+  }
+}
+
+export function getLegendaryLoreText(
+  loreKey: string,
+  locale: SupportedLocale = DEFAULT_LOCALE,
+): string {
+  switch (locale) {
+    case 'es': {
+      const loreDict = esItemsDictionary.legendaryLore as Readonly<Record<string, string>>;
+      return loreDict[loreKey] ?? loreKey;
+    }
+  }
+}
+
+export function getSpellTraditionLabel(
+  tradition: SpellTradition,
+  locale: SupportedLocale = DEFAULT_LOCALE,
+): string {
+  switch (locale) {
+    case 'es':
+      return esSpellsDictionary.traditions[tradition];
+  }
+}
+
+export function getSpellAcquisitionModeLabel(
+  mode: SpellAcquisitionMode,
+  locale: SupportedLocale = DEFAULT_LOCALE,
+): string {
+  switch (locale) {
+    case 'es':
+      return esSpellsDictionary.acquisitionModes[mode];
+  }
+}
+
+export function getSpellName(nameKey: string, locale: SupportedLocale = DEFAULT_LOCALE): string {
+  switch (locale) {
+    case 'es': {
+      const dict = esSpellsDictionary.names as Readonly<Record<string, string>>;
+      return dict[nameKey] ?? nameKey;
+    }
+  }
+}
+
+export function getSpellSummary(
+  summaryKey: string,
+  locale: SupportedLocale = DEFAULT_LOCALE,
+): string {
+  switch (locale) {
+    case 'es': {
+      const dict = esSpellsDictionary.summaries as Readonly<Record<string, string>>;
+      return dict[summaryKey] ?? summaryKey;
+    }
+  }
+}
+
+export function getSpellVariantName(
+  variantNameKey: string,
+  locale: SupportedLocale = DEFAULT_LOCALE,
+): string {
+  switch (locale) {
+    case 'es': {
+      const dict = esSpellsDictionary.variants as Readonly<Record<string, string>>;
+      return dict[variantNameKey] ?? variantNameKey;
     }
   }
 }

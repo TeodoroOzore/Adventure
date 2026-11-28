@@ -1,7 +1,7 @@
 /**
  * Pure domain contracts for Actors (protagonist, companions/summons, NPCs),
  * racial categories, classes, dual resources, 13 damage types, 5.5e weapon masteries,
- * weapon categories/properties, skills, inventory load, conditions, and death saves.
+ * 5-tier equipment evolution (Base -> Legendary), attunement (max 3), and spells.
  */
 
 export const ABILITY_IDS = ['STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA'] as const;
@@ -76,6 +76,8 @@ export const WEAPON_PROPERTIES = [
   'REACH',
   'THROWN',
   'RANGED',
+  'LOADING',
+  'FIREARM',
 ] as const;
 export type WeaponProperty = (typeof WEAPON_PROPERTIES)[number];
 
@@ -104,21 +106,17 @@ export const RACE_CATEGORIES = ['HUME', 'ELF', 'ORCUS', 'FERAL'] as const;
 export type RaceCategoryId = (typeof RACE_CATEGORIES)[number];
 
 export const RACE_IDS = [
-  // Hume
   'HUMAN',
   'DWARF',
   'GOLIATH',
   'GNOME',
-  // Elfos
   'HIGH_ELF',
   'DARK_ELF',
   'SYLVAN_ELF',
   'OCEANIC_ELF',
-  // Orcus
   'ORC',
   'TROLL',
   'GOBLIN',
-  // Feral
   'SAURIAN',
   'RATOSH',
   'GALIK',
@@ -203,6 +201,7 @@ export interface AppliedCondition {
 
 export const ITEM_CATEGORIES = [
   'WEAPON',
+  'FOCUS',
   'ARMOR',
   'BOOTS',
   'HELM',
@@ -219,6 +218,29 @@ export const ITEM_CATEGORIES = [
   'QUEST_ITEM',
 ] as const;
 export type ItemCategory = (typeof ITEM_CATEGORIES)[number];
+
+export const ITEM_RARITY_TIERS = ['BASE', 'ADVANCED', 'MAGIC', 'EPIC', 'LEGENDARY'] as const;
+export type ItemRarityTier = (typeof ITEM_RARITY_TIERS)[number];
+
+export const ITEM_MATERIAL_IDS = [
+  // Base materials
+  'IRON',
+  'COMMON_STEEL',
+  'ASH_WOOD',
+  'CURED_LEATHER',
+  'LINEN_CLOTH',
+  'BRONZE',
+  'CRYSTAL_GLASS',
+  // Rare / Advanced materials
+  'DEEPFORGE_STEEL',
+  'ALCHEMICAL_SILVER',
+  'COLD_IRON',
+  'PRIMAL_BONE',
+  'HARDENED_SCALE',
+  'UMBRAL_SILK',
+  'LUNAR_STEEL',
+] as const;
+export type ItemMaterialId = (typeof ITEM_MATERIAL_IDS)[number];
 
 export const ARMOR_WEIGHT_CLASSES = ['CLOTHING', 'LIGHT', 'MEDIUM', 'HEAVY'] as const;
 export type ArmorWeightClass = (typeof ARMOR_WEIGHT_CLASSES)[number];
@@ -239,10 +261,46 @@ export const EQUIPMENT_SLOTS = [
 ] as const;
 export type EquipmentSlot = (typeof EQUIPMENT_SLOTS)[number];
 
+export const MAX_ATTUNED_ITEMS = 3 as const;
+
+export const SPELL_TRADITIONS = [
+  'EVOCATION',
+  'ABJURATION',
+  'CONJURATION',
+  'DIVINATION',
+  'ENCHANTMENT',
+  'NECROMANCY',
+  'TRANSMUTATION',
+  'PRIMAL',
+] as const;
+export type SpellTradition = (typeof SPELL_TRADITIONS)[number];
+
+export const SPELL_ACQUISITION_MODES = ['LEVEL_PROGRESSION', 'QUEST_OR_FACTION_REWARD'] as const;
+export type SpellAcquisitionMode = (typeof SPELL_ACQUISITION_MODES)[number];
+
+export interface ItemEnchantmentBonuses {
+  readonly attackAndDamageBonus: number;
+  readonly armorClassBonus: number;
+  readonly spellDcBonus: number;
+  readonly bonusElementalDamageType: DamageType | null;
+  readonly bonusElementalDamageSides: 4 | 6 | 8 | null;
+  readonly grantedResistance: DamageType | null;
+  readonly bonusVigorMax: number;
+  readonly bonusManaMax: number;
+  readonly onHitConditionId: string | null;
+}
+
 export interface InventoryItem {
   readonly instanceId: string;
   readonly templateId: string;
   readonly nameKey: string;
+  readonly customProperNameKey?: string | null;
+  readonly loreHistoryKey?: string | null;
+  readonly uniqueWorldKey?: string | null;
+  readonly rarityTier?: ItemRarityTier;
+  readonly materialId?: ItemMaterialId | null;
+  readonly requiresAttunement?: boolean;
+  readonly enchantmentBonuses?: ItemEnchantmentBonuses | null;
   readonly category: ItemCategory;
   readonly quantity: number;
   readonly unitsPerLoadBatch: number;
@@ -306,6 +364,9 @@ export interface ActorState {
   readonly skillExpertise: readonly SkillId[];
   readonly savingThrowProficiencies: readonly AbilityId[];
   readonly weaponMasteries: readonly string[];
+  readonly knownSpellIds: readonly string[];
+  readonly unlockedRewardSpellIds: readonly string[];
+  readonly attunedItemIds: readonly string[];
   readonly feats: readonly string[];
   readonly classResources: DualClassResources;
   readonly racialTraitUses: Readonly<Record<string, number>>;

@@ -12,9 +12,11 @@ import {
   CommandRejectedError,
   type D20CheckResult,
   type DamageType,
+  EQUIPMENT_SLOTS,
   type EquipmentSlot,
   type GameCommand,
   type InventoryItem,
+  MAX_ATTUNED_ITEMS,
   PHYSICAL_DAMAGE_TYPES,
   type RaceId,
   type RngCursor,
@@ -59,6 +61,7 @@ import {
   computeArmorClass,
   createEmptyEquipment,
   instantiateItemTemplate,
+  isItemEnchantmentActive,
   isWearingNonProficientEquipment,
 } from '../inventory/index.js';
 import {
@@ -68,6 +71,11 @@ import {
   calculateAwardedXp,
   resolveLevelFromXp,
 } from '../progression/index.js';
+import {
+  learnSpellForActor,
+  resolveActorSpellCast,
+  unlockRewardSpellForActor,
+} from '../spells/index.js';
 
 export const DEATH_SAVE_TARGET_DC = 10 as const;
 const DEFAULT_ATTRIBUTE_CAP = 20 as const;
@@ -87,6 +95,9 @@ export interface CreateActorInput {
   readonly extraSkillProficiencies?: readonly SkillId[];
   readonly skillExpertise?: readonly SkillId[];
   readonly weaponMasteries?: readonly string[];
+  readonly knownSpellIds?: readonly string[];
+  readonly unlockedRewardSpellIds?: readonly string[];
+  readonly attunedItemIds?: readonly string[];
   readonly feats?: readonly string[];
   readonly initialInventory?: readonly InventoryItem[];
 }
@@ -105,6 +116,12 @@ export interface ComputedActorSheet {
   readonly mitigationProfile: DamageMitigationProfile;
   readonly weaponMasterySlots: number;
   readonly activeWeaponMasteries: readonly string[];
+  readonly equipmentAttackAndDamageBonus: number;
+  readonly equipmentSpellDcBonus: number;
+  readonly equipmentBonusVigorMax: number;
+  readonly equipmentBonusManaMax: number;
+  readonly spellSaveDc: number | null;
+  readonly spellAttackBonus: number | null;
   readonly totalLoad: number;
   readonly maxCarryLoad: number;
   readonly isOverloaded: boolean;
@@ -393,6 +410,15 @@ export function createActor(input: CreateActorInput): ActorState {
     initialEffectiveAttrs,
   );
 
+  const initialAttuned =
+    input.attunedItemIds !== undefined ? [...new Set(input.attunedItemIds)] : [];
+  if (initialAttuned.length > MAX_ATTUNED_ITEMS) {
+    throw new CommandRejectedError(
+      'INVALID_COMMAND_PAYLOAD',
+      `error.attunement.max_slots_reached:${MAX_ATTUNED_ITEMS}`,
+    );
+  }
+
   return {
     id,
     name,
@@ -411,6 +437,10 @@ export function createActor(input: CreateActorInput): ActorState {
     skillExpertise,
     savingThrowProficiencies: [...classDef.savingThrowProficiencies],
     weaponMasteries,
+    knownSpellIds: input.knownSpellIds !== undefined ? [...new Set(input.knownSpellIds)] : [],
+    unlockedRewardSpellIds:
+      input.unlockedRewardSpellIds !== undefined ? [...new Set(input.unlockedRewardSpellIds)] : [],
+    attunedItemIds: initialAttuned,
     feats,
     classResources,
     racialTraitUses: {},
@@ -657,10 +687,47 @@ export function computeActorSheet(actor: ActorState): ComputedActorSheet {
     effectiveAttributes,
     inventory: actor.inventory,
     equipment: actor.equipment,
+    attunedItemIds: actor.attunedItemIds,
     unarmoredFormula: classDef.unarmoredDefense,
     naturalBaseAc: raceDef.naturalBaseAc,
     conditionAcModifier: conditionAcMod,
   });
+
+  const inventoryById = new Map<string, InventoryItem>();
+  for (const item of actor.inventory) {
+    inventoryById.set(item.instanceId, item);
+  }
+
+  let equipmentAttackAndDamageBonus = 0;
+  let equipmentSpellDcBonus = 0;
+  let equipmentBonusVigorMax = 0;
+  let equipmentBonusManaMax = 0;
+  const equipmentGrantedResistances: DamageType[] = [];
+  const countedEquippedIds = new Set<string>();
+
+  for (const slot of EQUIPMENT_SLOTS) {
+    const equippedId = actor.equipment[slot];
+    if (equippedId === null || countedEquippedIds.has(equippedId)) {
+      continue;
+    }
+    countedEquippedIds.add(equippedId);
+    const item = inventoryById.get(equippedId);
+    if (
+      item !== undefined &&
+      item.enchantmentBonuses !== undefined &&
+      item.enchantmentBonuses !== null &&
+      isItemEnchantmentActive(item, actor.attunedItemIds)
+    ) {
+      const bonuses = item.enchantmentBonuses;
+      equipmentAttackAndDamageBonus += bonuses.attackAndDamageBonus;
+      equipmentSpellDcBonus += bonuses.spellDcBonus;
+      equipmentBonusVigorMax += bonuses.bonusVigorMax;
+      equipmentBonusManaMax += bonuses.bonusManaMax;
+      if (bonuses.grantedResistance !== null) {
+        equipmentGrantedResistances.push(bonuses.grantedResistance);
+      }
+    }
+  }
 
   const jackOfAllTradesBonus = progression.hasJackOfAllTrades
     ? Math.floor(proficiencyBonus / 2)
@@ -695,7 +762,10 @@ export function computeActorSheet(actor: ActorState): ComputedActorSheet {
       abilityModifiers[ability] + (isProficient ? proficiencyBonus : 0) + paladinAuraBonus;
   }
 
-  const resistancesSet = new Set<DamageType>(raceDef.resistances);
+  const resistancesSet = new Set<DamageType>([
+    ...raceDef.resistances,
+    ...equipmentGrantedResistances,
+  ]);
   const immunitiesSet = new Set<DamageType>();
 
   if (actor.activeClassStates.furyActive) {
@@ -724,6 +794,16 @@ export function computeActorSheet(actor: ActorState): ComputedActorSheet {
   const coldBloodInitMod = hasFrozen ? raceDef.frozenInitiativePenalty : 0;
   const weaponMasterySlots = progression.weaponMasterySlots + featBonusMasterySlots;
 
+  const spellAbility = classDef.spellcastingAbility;
+  const spellSaveDc =
+    spellAbility !== null
+      ? 8 + proficiencyBonus + abilityModifiers[spellAbility] + equipmentSpellDcBonus
+      : null;
+  const spellAttackBonus =
+    spellAbility !== null
+      ? proficiencyBonus + abilityModifiers[spellAbility] + equipmentSpellDcBonus
+      : null;
+
   return {
     actorId: actor.id,
     progression,
@@ -747,6 +827,12 @@ export function computeActorSheet(actor: ActorState): ComputedActorSheet {
     },
     weaponMasterySlots,
     activeWeaponMasteries: actor.weaponMasteries.slice(0, weaponMasterySlots),
+    equipmentAttackAndDamageBonus,
+    equipmentSpellDcBonus,
+    equipmentBonusVigorMax,
+    equipmentBonusManaMax,
+    spellSaveDc,
+    spellAttackBonus,
     totalLoad,
     maxCarryLoad,
     isOverloaded,
@@ -1287,6 +1373,55 @@ export function performActorRest(
   };
 }
 
+export function attuneActorToItem(actor: ActorState, instanceId: string): ActorState {
+  if (actor.vitality.lifeState === 'DEAD') {
+    throw new CommandRejectedError('ACTOR_DEAD', `error.actor.dead:${actor.id}`);
+  }
+  const item = actor.inventory.find((i) => i.instanceId === instanceId);
+  if (item === undefined) {
+    throw new CommandRejectedError('ITEM_NOT_FOUND', `error.inventory.missing:${instanceId}`);
+  }
+  if (item.requiresAttunement !== true) {
+    throw new CommandRejectedError(
+      'INVALID_COMMAND_PAYLOAD',
+      `error.attunement.not_required:${instanceId}`,
+    );
+  }
+  if (actor.attunedItemIds.includes(instanceId)) {
+    throw new CommandRejectedError(
+      'INVALID_COMMAND_PAYLOAD',
+      `error.attunement.already_attuned:${instanceId}`,
+    );
+  }
+  if (actor.attunedItemIds.length >= MAX_ATTUNED_ITEMS) {
+    throw new CommandRejectedError(
+      'INVALID_COMMAND_PAYLOAD',
+      `error.attunement.max_slots_reached:${MAX_ATTUNED_ITEMS}`,
+    );
+  }
+
+  return {
+    ...actor,
+    attunedItemIds: [...actor.attunedItemIds, instanceId],
+  };
+}
+
+export function unattuneActorFromItem(actor: ActorState, instanceId: string): ActorState {
+  if (actor.vitality.lifeState === 'DEAD') {
+    throw new CommandRejectedError('ACTOR_DEAD', `error.actor.dead:${actor.id}`);
+  }
+  if (!actor.attunedItemIds.includes(instanceId)) {
+    throw new CommandRejectedError(
+      'INVALID_COMMAND_PAYLOAD',
+      `error.attunement.not_attuned:${instanceId}`,
+    );
+  }
+  return {
+    ...actor,
+    attunedItemIds: actor.attunedItemIds.filter((id) => id !== instanceId),
+  };
+}
+
 // Commands
 
 export type CreateProtagonistCommand = GameCommand<
@@ -1358,6 +1493,49 @@ export type EquipActorItemCommand = GameCommand<
     readonly actorId: string;
     readonly instanceId: string;
     readonly slot: EquipmentSlot;
+  }
+>;
+
+export type AttuneActorItemCommand = GameCommand<
+  'ATTUNE_ACTOR_ITEM',
+  {
+    readonly actorId: string;
+    readonly instanceId: string;
+  }
+>;
+
+export type UnattuneActorItemCommand = GameCommand<
+  'UNATTUNE_ACTOR_ITEM',
+  {
+    readonly actorId: string;
+    readonly instanceId: string;
+    readonly durationSeconds?: number;
+  }
+>;
+
+export type UnlockActorRewardSpellCommand = GameCommand<
+  'UNLOCK_ACTOR_REWARD_SPELL',
+  {
+    readonly actorId: string;
+    readonly spellId: string;
+  }
+>;
+
+export type LearnActorSpellCommand = GameCommand<
+  'LEARN_ACTOR_SPELL',
+  {
+    readonly actorId: string;
+    readonly spellId: string;
+  }
+>;
+
+export type CastActorSpellCommand = GameCommand<
+  'CAST_ACTOR_SPELL',
+  {
+    readonly actorId: string;
+    readonly spellId: string;
+    readonly asRitual?: boolean;
+    readonly variantId?: string;
   }
 >;
 
@@ -1784,6 +1962,65 @@ export function registerActorCommands(registry: CommandRegistry): CommandRegistr
         [cmd.payload.slot]: item.instanceId,
       },
     });
+  });
+
+  registry.register<AttuneActorItemCommand>('ATTUNE_ACTOR_ITEM', (ctx, cmd) => {
+    if (ctx.getCombatRound() !== null) {
+      throw new CommandRejectedError(
+        'COMBAT_STATE_CONFLICT',
+        'error.attunement.cannot_attune_in_combat',
+      );
+    }
+    const actor = ctx.getActor(cmd.payload.actorId);
+    const attuned = attuneActorToItem(actor, cmd.payload.instanceId);
+    ctx.setActor(attuned);
+    ctx.advanceTime(TIME_SECONDS.ATTUNEMENT, `attunement:${cmd.payload.instanceId}`);
+  });
+
+  registry.register<UnattuneActorItemCommand>('UNATTUNE_ACTOR_ITEM', (ctx, cmd) => {
+    if (ctx.getCombatRound() !== null) {
+      throw new CommandRejectedError(
+        'COMBAT_STATE_CONFLICT',
+        'error.attunement.cannot_unattune_in_combat',
+      );
+    }
+    const actor = ctx.getActor(cmd.payload.actorId);
+    const unattuned = unattuneActorFromItem(actor, cmd.payload.instanceId);
+    ctx.setActor(unattuned);
+    const elapsed = cmd.payload.durationSeconds ?? TIME_SECONDS.ATTUNEMENT;
+    if (elapsed > 0) {
+      ctx.advanceTime(elapsed, `unattunement:${cmd.payload.instanceId}`);
+    }
+  });
+
+  registry.register<UnlockActorRewardSpellCommand>('UNLOCK_ACTOR_REWARD_SPELL', (ctx, cmd) => {
+    const actor = ctx.getActor(cmd.payload.actorId);
+    ctx.setActor(unlockRewardSpellForActor(actor, cmd.payload.spellId));
+  });
+
+  registry.register<LearnActorSpellCommand>('LEARN_ACTOR_SPELL', (ctx, cmd) => {
+    const actor = ctx.getActor(cmd.payload.actorId);
+    ctx.setActor(learnSpellForActor(actor, cmd.payload.spellId));
+  });
+
+  registry.register<CastActorSpellCommand>('CAST_ACTOR_SPELL', (ctx, cmd) => {
+    if (cmd.payload.asRitual === true && ctx.getCombatRound() !== null) {
+      throw new CommandRejectedError(
+        'COMBAT_STATE_CONFLICT',
+        'error.spell.cannot_cast_ritual_in_combat',
+      );
+    }
+    const actor = ctx.getActor(cmd.payload.actorId);
+    const sheet = computeActorSheet(actor);
+    const outcome = resolveActorSpellCast(actor, cmd.payload.spellId, {
+      ...(cmd.payload.asRitual !== undefined ? { asRitual: cmd.payload.asRitual } : {}),
+      ...(cmd.payload.variantId !== undefined ? { variantId: cmd.payload.variantId } : {}),
+      blockedActionTags: sheet.blockedActionTags,
+    });
+    ctx.setActor(outcome.actor);
+    if (ctx.getCombatRound() === null && outcome.durationSeconds > 0) {
+      ctx.advanceTime(outcome.durationSeconds, `cast_spell:${cmd.payload.spellId}`);
+    }
   });
 
   registry.register<ApplyActorConditionCommand>('APPLY_ACTOR_CONDITION', (ctx, cmd) => {
