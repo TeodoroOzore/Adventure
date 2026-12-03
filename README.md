@@ -10,6 +10,7 @@ Toda sesion de desarrollo (humana o asistida por agentes) se rige de forma oblig
 - [.agents/rules/architecture-and-determinism.md](./.agents/rules/architecture-and-determinism.md): Motor offline sin IA, PRNG jerarquico por *seed* y fronteras hexagonales.
 - [.agents/rules/game-design-pillars.md](./.agents/rules/game-design-pillars.md): Pilares RPG, tiradas d20 visibles, salvaciones ante fallos criticos y modo Ironman con Cementerio.
 - [.agents/rules/incremental-gamedev-workflow.md](./.agents/rules/incremental-gamedev-workflow.md): Metodologia de construccion incremental por capas y cortes verticales.
+- [.agents/rules/code-organization-and-naming.md](./.agents/rules/code-organization-and-naming.md): Prohibicion de archivos `index.ts`, organizacion vertical por categoria/raza y arquetipo/clase, y tope de 500 lineas por archivo.
 
 ## Documentacion Base
 
@@ -33,7 +34,7 @@ text-adventure/
 │   ├── persistence/           # Guardado transaccional Ironman y Cementerio de Caidos
 │   ├── i18n/es/               # Diccionarios y plantillas en espanol neutro
 │   ├── cli/                   # Adaptador de terminal con menus contextuales numerados
-│   └── index.ts               # Punto de entrada
+│   └── main.ts                # Punto de entrada
 └── tests/
     └── guardrails.test.ts     # Verificacion automatica de arquitectura, determinismo e idioma
 ```

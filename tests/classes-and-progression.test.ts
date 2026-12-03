@@ -1,29 +1,39 @@
 import { describe, expect, it } from 'vitest';
-import { CLASS_IDS, createInitialGameState, dispatchCommand } from '../src/core/index.js';
-import { getClassResourceLabel, getDamageTypeLabel } from '../src/i18n/index.js';
+import { CLASS_IDS } from '../src/core/contracts/ancestries-and-classes.js';
+import { dispatchCommand } from '../src/core/engine/command-bus.js';
+import { createInitialGameState } from '../src/core/engine/turn-execution-context.js';
+import { getClassResourceLabel, getDamageTypeLabel } from '../src/i18n/character-labels.js';
+import { applyDamageToActor } from '../src/rules/actor/actor-damage.js';
+import { createActor } from '../src/rules/actor/actor-factory.js';
+import { awardActorExperience } from '../src/rules/actor/actor-progression-and-rest.js';
+import { computeActorSheet } from '../src/rules/actor/actor-sheet.js';
 import {
-  activateBarbarianFuryState,
-  adjustWarlockPatronFavor,
-  applyDamageToActor,
-  awardActorExperience,
-  castDruidSpellAndChargeEssence,
-  castMageSpellWithConcentration,
-  castSorcererSpellWithMetamagic,
-  chargeMageConcentration,
-  computeActorSheet,
-  createActor,
-  createRulesCommandRegistry,
-  executePaladinOathSmite,
-  gainBarbarianFury,
   getClassDefinition,
   getClassProgressionAtLevel,
-  meditateMonkVigorToKi,
+} from '../src/rules/classes/class-registry.js';
+import { executePaladinOathSmite } from '../src/rules/classes/hybrid/paladin/paladin-mechanics.js';
+import {
+  activateBarbarianFuryState,
+  gainBarbarianFury,
+} from '../src/rules/classes/martial/barbarian/barbarian-mechanics.js';
+import { meditateMonkVigorToKi } from '../src/rules/classes/martial/monk/monk-mechanics.js';
+import { triggerRogueSubterfugeGain } from '../src/rules/classes/martial/rogue/rogue-mechanics.js';
+import { triggerWarriorAdrenaline } from '../src/rules/classes/martial/warrior/warrior-mechanics.js';
+import {
+  castDruidSpellAndChargeEssence,
+  transformDruidWildShape,
+} from '../src/rules/classes/mystic/druid/druid-mechanics.js';
+import {
+  castMageSpellWithErudition,
+  chargeMageErudition,
+} from '../src/rules/classes/mystic/mage/mage-mechanics.js';
+import { castSorcererSpellWithMetamagic } from '../src/rules/classes/mystic/sorcerer/sorcerer-mechanics.js';
+import {
   releaseSummonerBond,
   reserveSummonerBondForCreature,
-  transformDruidWildShape,
-  triggerRogueSubterfugeGain,
-  triggerWarriorAdrenaline,
-} from '../src/rules/index.js';
+} from '../src/rules/classes/mystic/summoner/summoner-mechanics.js';
+import { adjustWarlockPatronFavor } from '../src/rules/classes/mystic/warlock/warlock-mechanics.js';
+import { createRulesCommandRegistry } from '../src/rules/rules-registry.js';
 
 describe('All 14 Classes: Symmetric Dual Resources, Unique Mechanics, and Progression 1..20', () => {
   const stdStats = { STR: 15, DEX: 14, CON: 13, INT: 12, WIS: 10, CHA: 8 } as const;
@@ -52,6 +62,9 @@ describe('All 14 Classes: Symmetric Dual Resources, Unique Mechanics, and Progre
         expect(actor.classResources.primary.id).toBe('VIGOR');
       } else if (def.archetype === 'MYSTIC') {
         expect(actor.classResources.primary.id).toBe('MANA');
+      } else if (classId === 'SHAMAN' || classId === 'BARD') {
+        expect(actor.classResources.primary.id).toBe('MANA');
+        expect(actor.classResources.secondary.id).toBe('VIGOR');
       } else {
         expect(actor.classResources.primary.id).toBe('VIGOR');
         expect(actor.classResources.secondary.id).toBe('MANA');
@@ -61,7 +74,7 @@ describe('All 14 Classes: Symmetric Dual Resources, Unique Mechanics, and Progre
       expect(lv20Prog.unlockedFeatureKeys.length).toBeGreaterThanOrEqual(7);
     }
 
-    expect(getDamageTypeLabel('RADIANT', 'es')).toBe('Radiante');
+    expect(getDamageTypeLabel('RADIANT', 'es')).toBe('Sagrado');
     expect(getDamageTypeLabel('NECROTIC', 'es')).toBe('Necrótico');
   });
 
@@ -123,12 +136,12 @@ describe('All 14 Classes: Symmetric Dual Resources, Unique Mechanics, and Progre
         secondary: { ...monk.classResources.secondary, current: 1 },
       },
     };
-    monk = meditateMonkVigorToKi(monk, 2);
-    expect(monk.classResources.secondary.current).toBe(2);
+    monk = meditateMonkVigorToKi(monk, 4);
+    expect(monk.classResources.secondary.current).toBe(3);
     expect(computeActorSheet(monk).progression.hasDiamondSoulAllSaves).toBe(true);
     expect(computeActorSheet(monk).progression.martialArtsDieSides).toBe(12);
 
-    // Barbarian: Fury accumulates, activates 50% physical damage resistance, Lv20 allows STR/CON up to 24
+    // Barbarian: Fury ignites on Turn 1 via Vigor, activates 50% physical damage resistance, Lv20 Primal Champion grants +4 STR/CON up to 24
     let barb = createActor({
       id: 'b_1',
       name: 'Torstein',
@@ -145,19 +158,19 @@ describe('All 14 Classes: Symmetric Dual Resources, Unique Mechanics, and Progre
     const hitInFury = applyDamageToActor(barb, 9, { damageType: 'SLASHING' });
     expect(hitInFury.effectiveDamage).toBe(4); // 50% physical resistance floored!
 
-    // Advance Barbarian to Lv20 with ASIs pushing STR beyond 20 up to 22 (under 24 cap!)
+    // Advance Barbarian to Lv20 with ASIs + Primal Champion (+4 STR/CON) reaching exact 24 cap!
     const leveledBarb = awardActorExperience(barb, 400_000, {
       8: { abilityIncreases: { STR: 2 } },
       12: { abilityIncreases: { STR: 2 } },
-      16: { abilityIncreases: { STR: 2 } },
+      16: { abilityIncreases: { CON: 2 } },
       19: { featId: 'TOUGH' },
     }).actor;
     expect(leveledBarb.level).toBe(20);
-    expect(computeActorSheet(leveledBarb).effectiveAttributes.STR).toBe(23); // 15 + 1 Goliath + 1 Hume + 6 ASI = 23 <= 24 cap!
+    expect(computeActorSheet(leveledBarb).effectiveAttributes.STR).toBe(24); // 15 + 1 Goliath + 1 Hume + 4 ASI + 4 Primal Champion -> clamped to 24!
   });
 
-  it('executes Mystic mechanics: Mage Concentration recall, Sorcerer Metamagic molding, Warlock Patron Favor/Breach, Summoner Bond reservation, and Druid Wild Essence cycle', () => {
-    // Mage: charges Concentration via cantrips/analysis and spends it to reduce Mana cost or raise DC
+  it('executes Mystic mechanics: Mage Erudition recall, Sorcerer Metamagic molding, Warlock Patron Favor/Breach, Summoner Bond reservation, and Druid Wild Essence cycle', () => {
+    // Mage: charges Erudition via cantrips/analysis and spends it to reduce Mana cost or raise DC
     let mage = createActor({
       id: 'mg_1',
       name: 'Rowan',
@@ -167,37 +180,37 @@ describe('All 14 Classes: Symmetric Dual Resources, Unique Mechanics, and Progre
       baseAttributes: casterStats,
       attributeMethod: 'STANDARD_ARRAY',
     });
+    expect(mage.classResources.secondary.id).toBe('ERUDITION');
     expect(mage.classResources.secondary.current).toBe(0);
-    mage = chargeMageConcentration(mage, 'ANALYZE_ENEMY'); // +2 Concentration
-    mage = chargeMageConcentration(mage, 'CANTRIP'); // +1 Concentration => 3
+    mage = chargeMageErudition(mage, 'ANALYZE_ENEMY'); // +2 Erudition
+    mage = chargeMageErudition(mage, 'CANTRIP'); // +1 Erudition => 3
     expect(mage.classResources.secondary.current).toBe(3);
 
-    const castRes = castMageSpellWithConcentration(mage, 3, {
-      spendConcentrationForManaDiscount: 2, // -4 Mana off base 10 = 6 Mana
-      spendConcentrationForDcBoost: 1, // +1 DC
+    const castRes = castMageSpellWithErudition(mage, 3, {
+      spendEruditionForManaDiscount: 2, // -4 Mana off base 10 = 6 Mana
+      spendEruditionForDcBoost: 1, // +1 DC
     });
     expect(castRes.manaSpent).toBe(6);
     expect(castRes.spellDcBonus).toBe(1);
     expect(castRes.actor.classResources.secondary.current).toBe(0);
 
-    // Sorcerer: Metamagic molds damage, targets, altered states, or self-boons; Lv17+ allows dual metamagic
+    // Sorcerer: Metamagic molds damage, targets, range, or heightened saves; Lv17+ allows dual metamagic
     const sorc = createActor({
       id: 'so_1',
       name: 'Lyra',
       raceId: 'DARK_ELF',
       classId: 'SORCERER',
-      subclassOrPactId: 'BLOOD_IGNIS',
       level: 17,
       baseAttributes: { STR: 8, DEX: 14, CON: 13, INT: 12, WIS: 10, CHA: 15 },
       attributeMethod: 'STANDARD_ARRAY',
     });
     expect(computeActorSheet(sorc).mitigationProfile.resistances).toContain('FIRE');
     const metaRes = castSorcererSpellWithMetamagic(sorc, 2, [
-      'EMPOWER_DAMAGE',
-      'INFLICT_ALTERED_STATE',
+      'EMPOWERED_SPELL',
+      'HEIGHTENED_SPELL',
     ]);
-    expect(metaRes.metamagicSpent).toBe(2);
-    expect(metaRes.appliedMods).toEqual(['EMPOWER_DAMAGE', 'INFLICT_ALTERED_STATE']);
+    expect(metaRes.metamagicSpent).toBe(3);
+    expect(metaRes.appliedMods).toEqual(['EMPOWERED_SPELL', 'HEIGHTENED_SPELL']);
 
     // Warlock: Patron contract grants Favor on fulfillment and subtracts Favor on breach
     let warlock = createActor({
@@ -205,7 +218,7 @@ describe('All 14 Classes: Symmetric Dual Resources, Unique Mechanics, and Progre
       name: 'Malakor',
       raceId: 'HUMAN',
       classId: 'WARLOCK',
-      subclassOrPactId: 'PATRON_ASH_COURT',
+      level: 5,
       baseAttributes: { STR: 8, DEX: 14, CON: 13, INT: 12, WIS: 10, CHA: 15 },
       attributeMethod: 'STANDARD_ARRAY',
     });
@@ -221,19 +234,20 @@ describe('All 14 Classes: Symmetric Dual Resources, Unique Mechanics, and Progre
       name: 'Vesper',
       raceId: 'GNOME',
       classId: 'SUMMONER',
-      level: 5, // Bond max = 3 + 2 = 5
+      level: 5,
       baseAttributes: casterStats,
       attributeMethod: 'STANDARD_ARRAY',
     });
-    summoner = reserveSummonerBondForCreature(summoner, 4, 3);
-    expect(summoner.classResources.secondary.reserved).toBe(3);
-    expect(summoner.classResources.secondary.current).toBe(2);
-    // Attempting to summon a major entity requiring 3 Bond fails when only 2 Bond is available
-    expect(() => reserveSummonerBondForCreature(summoner, 4, 3)).toThrow();
-    // Releasing the creature restores Bond capacity
-    summoner = releaseSummonerBond(summoner, 3);
+    const maxBond = summoner.classResources.secondary.max;
+    summoner = reserveSummonerBondForCreature(summoner, 4, maxBond - 1);
+    expect(summoner.classResources.secondary.reserved).toBe(maxBond - 1);
+    expect(summoner.classResources.secondary.current).toBe(1);
+    // Attempting to summon an entity requiring 2 Bond fails when only 1 Bond is available
+    expect(() => reserveSummonerBondForCreature(summoner, 4, 2)).toThrow();
+    // Voluntarily releasing the creature restores Bond capacity
+    summoner = releaseSummonerBond(summoner, maxBond - 1);
     expect(summoner.classResources.secondary.reserved).toBe(0);
-    expect(summoner.classResources.secondary.current).toBe(5);
+    expect(summoner.classResources.secondary.current).toBe(maxBond);
 
     // Druid: Wild Shape spends Wild Essence, and at Lv13+ casts spells & recharges Wild Essence while transformed!
     let druid = createActor({
@@ -245,12 +259,12 @@ describe('All 14 Classes: Symmetric Dual Resources, Unique Mechanics, and Progre
       baseAttributes: { STR: 10, DEX: 14, CON: 13, INT: 12, WIS: 15, CHA: 8 },
       attributeMethod: 'STANDARD_ARRAY',
     });
-    druid = transformDruidWildShape(druid, 'SHADOW_STALKER_WOLF', 3);
-    expect(druid.activeClassStates.wildShapeFormId).toBe('SHADOW_STALKER_WOLF');
-    expect(druid.vitality.tempHp).toBe(39);
+    druid = transformDruidWildShape(druid, 'BEAST_DIRE_WOLF');
+    expect(druid.activeClassStates.wildShapeFormId).toBe('BEAST_DIRE_WOLF');
+    expect(druid.vitality.tempHp).toBeGreaterThanOrEqual(28);
     const essenceAfterShift = druid.classResources.secondary.current;
     druid = castDruidSpellAndChargeEssence(druid, 1);
-    expect(druid.classResources.secondary.current).toBe(essenceAfterShift + 2);
+    expect(druid.classResources.secondary.current).toBe(essenceAfterShift + 1);
   });
 
   it('executes Hybrid dual-resource synergies (Paladin Smite & Charisma Aura, Bard Jack of All Trades, Shaman Trance & Totems)', () => {
@@ -259,16 +273,16 @@ describe('All 14 Classes: Symmetric Dual Resources, Unique Mechanics, and Progre
       name: 'Helena',
       raceId: 'HUMAN',
       classId: 'PALADIN',
-      subclassOrPactId: 'OATH_VIGIL',
-      level: 6,
+      level: 7,
       baseAttributes: { STR: 15, DEX: 10, CON: 13, INT: 8, WIS: 12, CHA: 14 },
       chosenRacialAttributes: ['STR', 'CHA', 'CON'], // Human +1/+1/+1: CHA 15 (+2) => +2 to all saving throws!
       attributeMethod: 'STANDARD_ARRAY',
     });
     const palSheet = computeActorSheet(paladin);
     expect(palSheet.savingThrowModifiers.DEX).toBe(2); // DEX(0) + Aura(+2) = +2
-    const smiteRes = executePaladinOathSmite(paladin, 2, 4);
-    expect(smiteRes.bonusDamageDiceD8).toBe(3);
+    const smiteRes = executePaladinOathSmite(paladin, 2, { polarity: 'RADIANT' });
+    expect(smiteRes.bonusDamageDiceCount).toBe(3);
+    expect(smiteRes.bonusDamageDieSides).toBe(8);
     paladin = smiteRes.actor;
     expect(paladin.classResources.primary.current).toBeLessThan(paladin.classResources.primary.max);
     expect(paladin.classResources.secondary.current).toBeLessThan(

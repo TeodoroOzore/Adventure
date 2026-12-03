@@ -1,30 +1,36 @@
 import { describe, expect, it } from 'vitest';
+import { ABILITY_IDS } from '../src/core/contracts/abilities-and-skills.js';
+import { CLASS_IDS, RACE_IDS } from '../src/core/contracts/ancestries-and-classes.js';
+import { DAMAGE_TYPES, WEAPON_MASTERIES } from '../src/core/contracts/combat-and-items.js';
 import {
-  ABILITY_IDS,
-  CLASS_IDS,
-  DAMAGE_TYPES,
-  RACE_IDS,
-  WEAPON_MASTERIES,
-} from '../src/core/index.js';
-import { getConditionLabel, getDamageTypeLabel, getWeaponMasteryLabel } from '../src/i18n/index.js';
+  getConditionLabel,
+  getDamageTypeLabel,
+  getWeaponMasteryLabel,
+} from '../src/i18n/character-labels.js';
+import { createActor } from '../src/rules/actor/actor-factory.js';
+import { assignActorWeaponMasteries } from '../src/rules/actor/actor-masteries-and-positioning.js';
+import { computeActorSheet } from '../src/rules/actor/actor-sheet.js';
+import { computeRaceAttributePointBudget } from '../src/rules/ancestries/ancestry-registry.js';
 import {
-  assignActorWeaponMasteries,
-  castRangerHuntersMark,
-  channelPriestDogma,
-  computeActorSheet,
-  computeRaceAttributePointBudget,
-  createActor,
-  deployShamanSpiritTotem,
-  executeRangerMarkedAttack,
-  gainPriestFaith,
   getClassDefinition,
   getClassProgressionAtLevel,
+} from '../src/rules/classes/class-registry.js';
+import { useBardicInspirationAndFlourish } from '../src/rules/classes/hybrid/bard/bard-mechanics.js';
+import {
+  castRangerHuntersMark,
+  executeRangerMarkedAttack,
+} from '../src/rules/classes/hybrid/ranger/ranger-mechanics.js';
+import {
+  deployShamanSpiritTotem,
   imbueShamanWeapon,
-  instantiateItemTemplate,
-  resolveWeaponMasteryEffect,
-  transformDruidWildShape,
-  useBardicInspirationAndFlourish,
-} from '../src/rules/index.js';
+} from '../src/rules/classes/hybrid/shaman/shaman-mechanics.js';
+import { transformDruidWildShape } from '../src/rules/classes/mystic/druid/druid-mechanics.js';
+import {
+  channelPriestDogma,
+  gainPriestFaith,
+} from '../src/rules/classes/mystic/priest/priest-mechanics.js';
+import { resolveWeaponMasteryEffect } from '../src/rules/damage-and-weapons/weapon-mastery-and-mitigation.js';
+import { instantiateItemTemplate } from '../src/rules/inventory/item-catalog.js';
 
 describe('D&D 5.5e Weapon Masteries and Quantitative Race/Class Balance Audit', () => {
   const stdStats = { STR: 15, DEX: 14, CON: 13, INT: 12, WIS: 10, CHA: 8 } as const;
@@ -165,10 +171,8 @@ describe('D&D 5.5e Weapon Masteries and Quantitative Race/Class Balance Audit', 
     expect(getClassProgressionAtLevel('SHAMAN', 5).weaponMasterySlots).toBe(2);
     expect(getClassProgressionAtLevel('BARD', 1).weaponMasterySlots).toBe(1);
     expect(getClassProgressionAtLevel('BARD', 5).weaponMasterySlots).toBe(2);
-    expect(getClassProgressionAtLevel('WARLOCK', 1, 'PATRON_ABYSS').weaponMasterySlots).toBe(0);
-    expect(getClassProgressionAtLevel('WARLOCK', 1, 'PATRON_BLADE_PACT').weaponMasterySlots).toBe(
-      1,
-    );
+    expect(getClassProgressionAtLevel('WARLOCK', 1).weaponMasterySlots).toBe(0);
+    expect(getClassProgressionAtLevel('WARLOCK', 3, 'PACT_BLADE').weaponMasterySlots).toBe(1);
     expect(getClassProgressionAtLevel('MAGE', 1).weaponMasterySlots).toBe(0);
 
     // Mage taking WEAPON_MASTER feat unlocks 1 slot for proficient weapons (QUARTERSTAFF) and rejects non-proficient GREATAXE
@@ -231,21 +235,23 @@ describe('D&D 5.5e Weapon Masteries and Quantitative Race/Class Balance Audit', 
       expect(def.defaultSkillProficiencies.length).toBeGreaterThanOrEqual(3);
     }
 
-    // Priest Faith gain & dogma channeling
+    // Priest Faith gain & Eternal Flame dual-polarity channeling
     let priest = createActor({
       id: 'pr_1',
       name: 'Miriam',
       raceId: 'DWARF',
       classId: 'PRIEST',
-      subclassOrPactId: 'DOGMA_ASHEN_URN',
       baseAttributes: { STR: 10, DEX: 12, CON: 14, INT: 8, WIS: 15, CHA: 13 },
       attributeMethod: 'STANDARD_ARRAY',
     });
-    const channelRes = channelPriestDogma(priest, 'DOGMA_REBUKE', 2);
+    const channelRes = channelPriestDogma(priest, 'DOGMA_REBUKE', {
+      faithCost: 2,
+      polarity: 'NECROTIC',
+    });
     expect(channelRes.damageType).toBe('NECROTIC');
     priest = gainPriestFaith(channelRes.actor, 'SAVED_DYING');
     expect(priest.classResources.secondary.current).toBe(
-      channelRes.actor.classResources.secondary.current + 2,
+      channelRes.actor.classResources.secondary.current + 1,
     );
 
     // Ranger Expertise + Hunter's Mark + Marked Attack
@@ -258,7 +264,7 @@ describe('D&D 5.5e Weapon Masteries and Quantitative Race/Class Balance Audit', 
       baseAttributes: { STR: 12, DEX: 15, CON: 13, INT: 10, WIS: 14, CHA: 8 },
       attributeMethod: 'STANDARD_ARRAY',
     });
-    expect(ranger.skillExpertise).toHaveLength(1);
+    expect(ranger.skillExpertise).toHaveLength(2);
     ranger = castRangerHuntersMark(ranger, 'drake_boss');
     const markedShot = executeRangerMarkedAttack(ranger, 'drake_boss');
     expect(markedShot.isQuarryMarked).toBe(true);
@@ -277,8 +283,8 @@ describe('D&D 5.5e Weapon Masteries and Quantitative Race/Class Balance Audit', 
     });
     shaman = imbueShamanWeapon(shaman, 'THUNDER');
     expect(shaman.activeClassStates.imbuedElement).toBe('THUNDER');
-    shaman = deployShamanSpiritTotem(shaman, 'TOTEM_STORM_PULSE');
-    expect(shaman.activeClassStates.activeTotemIds).toEqual(['TOTEM_STORM_PULSE']);
+    shaman = deployShamanSpiritTotem(shaman, 'TOTEM_STORM_CONDUCTOR');
+    expect(shaman.activeClassStates.activeTotemIds).toEqual(['TOTEM_STORM_CONDUCTOR']);
 
     // Bard Inspiration & Blade Flourish
     const bard = createActor({

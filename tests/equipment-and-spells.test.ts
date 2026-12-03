@@ -1,28 +1,24 @@
 import { describe, expect, it } from 'vitest';
+import { COMBAT_POSITIONS } from '../src/core/contracts/abilities-and-skills.js';
+import { CLASS_IDS } from '../src/core/contracts/ancestries-and-classes.js';
 import {
   ARMOR_WEIGHT_CLASSES,
-  CLASS_IDS,
-  COMBAT_POSITIONS,
   EQUIPMENT_SLOTS,
   ITEM_CATEGORIES,
   ITEM_MATERIAL_IDS,
   ITEM_RARITY_TIERS,
   MAX_ATTUNED_ITEMS,
-  RngCursor,
-  SPELL_AREA_PATTERNS,
-  SPELL_CASTING_TIMES,
-  SPELL_RANGE_MODES,
-  TIME_SECONDS,
   WEAPON_CATEGORIES,
   WEAPON_PROPERTIES,
-  createInitialGameState,
-  createRngState,
-  dispatchCommand,
-} from '../src/core/index.js';
+} from '../src/core/contracts/combat-and-items.js';
+import { dispatchCommand } from '../src/core/engine/command-bus.js';
+import { createInitialGameState } from '../src/core/engine/turn-execution-context.js';
+import { RngCursor, createRngState } from '../src/core/rng/seeded-rng.js';
+import { TIME_SECONDS } from '../src/core/time/world-clock.js';
+import { getCombatPositionLabel } from '../src/i18n/character-labels.js';
 import {
   formatInventoryItemDisplayName,
   getArmorWeightClassLabel,
-  getCombatPositionLabel,
   getEquipmentSlotLabel,
   getItemCategoryLabel,
   getItemMaterialLabel,
@@ -39,52 +35,71 @@ import {
   getSpellVariantName,
   getWeaponCategoryLabel,
   getWeaponPropertyLabel,
-} from '../src/i18n/index.js';
+} from '../src/i18n/items-and-spells-labels.js';
+import { createActor } from '../src/rules/actor/actor-factory.js';
 import {
-  BASE_ITEM_TEMPLATES,
-  EPIC_NAME_KEYS,
-  LEGENDARY_NAMING_CATALOG,
-  SPELLCASTING_CLASS_IDS,
-  SPELL_ACQUISITION_MODES,
-  SPELL_CATALOG,
-  SPELL_TRADITIONS,
-  SPELL_VARIANTS,
   assignActorWeaponMasteries,
   attuneActorToItem,
-  awardActorExperience,
-  canActorLearnSpell,
-  canEquipInSlot,
-  computeActorSheet,
-  createActor,
-  createRulesCommandRegistry,
-  evaluateSpellPositioning,
-  evaluateWeaponAttackPositioning,
-  generateEvolvedEquipment,
-  getClassDefinition,
-  getSpellDefinition,
   hasActorMasteredWeapon,
-  instantiateItemTemplate,
-  isWeaponProficientForClass,
-  learnSpellForActor,
-  listSpellsForClass,
   moveActorCombatPosition,
+} from '../src/rules/actor/actor-masteries-and-positioning.js';
+import {
+  awardActorExperience,
   performActorRest,
-  resolveActorSpellCast,
+} from '../src/rules/actor/actor-progression-and-rest.js';
+import { computeActorSheet } from '../src/rules/actor/actor-sheet.js';
+import { getClassDefinition } from '../src/rules/classes/class-registry.js';
+import { evaluateWeaponAttackPositioning } from '../src/rules/damage-and-weapons/combat-positioning.js';
+import {
+  isWeaponProficientForClass,
   resolveWeaponMasteryEffect,
-  studyExternalSpellForMage,
+} from '../src/rules/damage-and-weapons/weapon-mastery-and-mitigation.js';
+import {
+  EPIC_NAME_KEYS,
+  LEGENDARY_NAMING_CATALOG,
+  generateEvolvedEquipment,
+} from '../src/rules/equipment-evolution/equipment-generator.js';
+import { canEquipInSlot } from '../src/rules/inventory/equipment-slots.js';
+import {
+  BASE_ITEM_TEMPLATES,
+  instantiateItemTemplate,
+} from '../src/rules/inventory/item-catalog.js';
+import { createRulesCommandRegistry } from '../src/rules/rules-registry.js';
+import { studyExternalSpellForMage } from '../src/rules/spells/mage-external-study.js';
+import { resolveActorSpellCast } from '../src/rules/spells/spell-casting.js';
+import {
+  SPELL_CATALOG,
+  SPELL_VARIANTS,
+  evaluateSpellPositioning,
+  getSpellDefinition,
+  listSpellsForClass,
+} from '../src/rules/spells/spell-catalog.js';
+import {
+  canActorLearnSpell,
+  learnSpellForActor,
   unlockRewardSpellForActor,
-} from '../src/rules/index.js';
+} from '../src/rules/spells/spell-learning.js';
+import {
+  SPELL_AREA_PATTERNS,
+  SPELL_CASTING_TIMES,
+  SPELL_RANGE_MODES,
+} from '../src/rules/spells/spell-types.js';
+import {
+  SPELLCASTING_CLASS_IDS,
+  SPELL_ACQUISITION_MODES,
+  SPELL_TRADITIONS,
+} from '../src/rules/spells/spell-types.js';
 
 describe('3-Band Positioning, Family Weapon Masteries, 87 Item Chassis, Attunement, and 136 Spells', () => {
   const stdMartialAttrs = { STR: 15, DEX: 14, CON: 13, INT: 10, WIS: 12, CHA: 8 } as const;
   const stdCasterAttrs = { STR: 8, DEX: 14, CON: 13, INT: 15, WIS: 12, CHA: 10 } as const;
 
-  it('defines all 87 base item chassis and 3-band/spell labels with 100% neutral Spanish coverage', () => {
+  it('defines all 88 base item chassis and 3-band/spell labels with 100% neutral Spanish coverage', () => {
     const allTemplates = Object.entries(BASE_ITEM_TEMPLATES);
-    expect(allTemplates.length).toBe(87);
+    expect(allTemplates.length).toBe(88);
 
     expect(allTemplates.filter(([, t]) => t.category === 'WEAPON').length).toBe(27);
-    expect(allTemplates.filter(([, t]) => t.category === 'FOCUS').length).toBe(4);
+    expect(allTemplates.filter(([, t]) => t.category === 'FOCUS').length).toBe(5);
     expect(allTemplates.filter(([, t]) => t.category === 'ARMOR').length).toBe(16);
     expect(allTemplates.filter(([, t]) => t.category === 'SHIELD').length).toBe(3);
     expect(allTemplates.filter(([, t]) => t.category === 'TOOL').length).toBe(6);
@@ -472,10 +487,10 @@ describe('3-Band Positioning, Family Weapon Masteries, 87 Item Chassis, Attuneme
     expect(() => attuneActorToItem(mustHero(), 'ep_ring2')).toThrow(/max_slots_reached/);
   });
 
-  it('validates all 136 spells, Reaction/Defensive spells, 3-band spell positioning, 10 class-exclusive sets, and Mage Plan A + C study', () => {
+  it('validates all 159 spells, Reaction/Defensive spells, 3-band spell positioning, 10 class-exclusive sets, and Mage Plan A + C study', () => {
     const allSpells = Object.values(SPELL_CATALOG);
-    expect(allSpells.length).toBe(136);
-    expect(Object.values(SPELL_VARIANTS).length).toBe(18);
+    expect(allSpells.length).toBe(159);
+    expect(Object.values(SPELL_VARIANTS).length).toBe(19);
 
     const reactionSpells = allSpells.filter((s) => s.castingTime === 'REACTION');
     const defensiveSpells = allSpells.filter((s) => s.isDefensiveWard);
@@ -614,31 +629,39 @@ describe('3-Band Positioning, Family Weapon Masteries, 87 Item Chassis, Attuneme
       }
     }
 
-    // Native Rank 0 cantrip (FIRE_BOLT) costs 0 Mana and grants +1 CONCENTRATION;
-    // Studied non-Mage Rank 0 cantrip (CUTTING_MOCKERY) costs 1 Mana (+1 surcharge) and grants 0 CONCENTRATION!
-    const concStart = mage.classResources.secondary.current;
+    // Native Rank 0 cantrip (FIRE_BOLT) costs 0 Mana and grants +2 ERUDITION at Lv 11+ (+1 at Lv 1-10);
+    // Studied non-Mage Rank 0 cantrip (CUTTING_MOCKERY) costs 1 Mana (+1 surcharge) and grants 0 ERUDITION!
+    const erudStart = mage.classResources.secondary.current;
     const nativeCantrip = resolveActorSpellCast(mage, 'FIRE_BOLT');
     expect(nativeCantrip.manaSpent).toBe(0);
-    expect(nativeCantrip.actor.classResources.secondary.current).toBe(concStart + 1);
+    expect(nativeCantrip.actor.classResources.secondary.current).toBe(erudStart + 2);
     mage = nativeCantrip.actor;
 
-    const concBeforeCross = mage.classResources.secondary.current;
+    const erudBeforeCross = mage.classResources.secondary.current;
     const crossCantrip = resolveActorSpellCast(mage, 'CUTTING_MOCKERY');
     expect(crossCantrip.isCrossClassMageCast).toBe(true);
     expect(crossCantrip.manaSpent).toBe(1);
-    expect(crossCantrip.actor.classResources.secondary.current).toBe(concBeforeCross); // +0 Concentration!
+    expect(crossCantrip.actor.classResources.secondary.current).toBe(erudBeforeCross); // +0 Erudition!
     mage = crossCantrip.actor;
 
-    // Native Rank I spell (ARCANE_DARTS) at Lv 20 costs 0 Mana (Archmage Sovereign) and allows spending Concentration;
-    // Studied Rank I Priest spell (SANCTUARY_AUSTERE_WARD) does NOT get Lv 20 0-Mana, costs 3 + 1 = 4 Mana, and rejects Concentration spend!
-    const nativeR1 = resolveActorSpellCast(mage, 'ARCANE_DARTS');
-    expect(nativeR1.manaSpent).toBe(0);
+    // Native Rank I spell (ARCANE_DARTS, base 3 Mana) at Lv 20 NEVER costs 0 Mana passively (costs 2 Mana via Lv 18 Grimoire Mastery),
+    // and reaches 0 Mana ONLY when spending 1 ERUDITION!
+    const nativeR1Passive = resolveActorSpellCast(mage, 'ARCANE_DARTS');
+    expect(nativeR1Passive.manaSpent).toBe(2);
+    mage = nativeR1Passive.actor;
 
+    const nativeR1WithErudition = resolveActorSpellCast(mage, 'ARCANE_DARTS', {
+      spendMageEruditionForManaDiscount: 1,
+    });
+    expect(nativeR1WithErudition.manaSpent).toBe(0);
+    mage = nativeR1WithErudition.actor;
+
+    // Studied Rank I Priest spell (SANCTUARY_AUSTERE_WARD) costs 3 + 1 = 4 Mana and rejects Erudition spend!
     expect(() =>
       resolveActorSpellCast(mage, 'SANCTUARY_AUSTERE_WARD', {
-        spendMageConcentrationForDcBoost: 1,
+        spendMageEruditionForDcBoost: 1,
       }),
-    ).toThrow(/concentration_requires_native_spell/);
+    ).toThrow(/erudition_requires_native_spell/);
 
     const crossR1 = resolveActorSpellCast(mage, 'SANCTUARY_AUSTERE_WARD');
     expect(crossR1.manaSpent).toBe(4); // Base 3 + 1 cross-class surcharge

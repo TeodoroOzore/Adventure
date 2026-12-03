@@ -1,0 +1,212 @@
+import type { DamageType } from '../../../../core/contracts/combat-and-items.js';
+
+export interface DruidWildShapeFormSpec {
+  readonly id: string;
+  readonly isMinorAspect: boolean;
+  readonly minLevel: number;
+  readonly baseEssenceCost: 1 | 2 | 3;
+  readonly tempHpLevelMultiplier: 1 | 2 | 3;
+  readonly tempHpWisMultiplier: 1 | 2;
+  readonly baseFormAc: number | null;
+  readonly acBonusOnMinorAspect: number;
+  readonly attackDiceCount: 1 | 2;
+  readonly attackDieSides: 6 | 8 | 10 | 12;
+  readonly attackDamageType: DamageType;
+  readonly bonusPoisonDieSides: 6 | null;
+  readonly bonusLightningDieSides: 6 | null;
+  readonly physicalDamageReduction: number;
+  readonly grantsElementalResistances: boolean;
+  readonly grantsFreeFlightReposition: boolean;
+  readonly locksTargetBandOnHit: boolean;
+  readonly inflictsProneSaveStr: boolean;
+}
+
+export const DRUID_WILD_SHAPE_CATALOG: Readonly<Record<string, DruidWildShapeFormSpec>> = {
+  PRIMAL_ASPECT_MINOR: {
+    id: 'PRIMAL_ASPECT_MINOR',
+    isMinorAspect: true,
+    minLevel: 1,
+    baseEssenceCost: 1,
+    tempHpLevelMultiplier: 1,
+    tempHpWisMultiplier: 1,
+    baseFormAc: null,
+    acBonusOnMinorAspect: 1,
+    attackDiceCount: 1,
+    attackDieSides: 8,
+    attackDamageType: 'SLASHING',
+    bonusPoisonDieSides: null,
+    bonusLightningDieSides: null,
+    physicalDamageReduction: 0,
+    grantsElementalResistances: false,
+    grantsFreeFlightReposition: false,
+    locksTargetBandOnHit: false,
+    inflictsProneSaveStr: false,
+  },
+  PRIMAL_ASPECT_CLAW: {
+    id: 'PRIMAL_ASPECT_CLAW',
+    isMinorAspect: true,
+    minLevel: 1,
+    baseEssenceCost: 1,
+    tempHpLevelMultiplier: 1,
+    tempHpWisMultiplier: 1,
+    baseFormAc: null,
+    acBonusOnMinorAspect: 1,
+    attackDiceCount: 1,
+    attackDieSides: 8,
+    attackDamageType: 'SLASHING',
+    bonusPoisonDieSides: null,
+    bonusLightningDieSides: null,
+    physicalDamageReduction: 0,
+    grantsElementalResistances: false,
+    grantsFreeFlightReposition: false,
+    locksTargetBandOnHit: false,
+    inflictsProneSaveStr: false,
+  },
+  PRIMAL_ASPECT_STAG: {
+    id: 'PRIMAL_ASPECT_STAG',
+    isMinorAspect: true,
+    minLevel: 1,
+    baseEssenceCost: 1,
+    tempHpLevelMultiplier: 1,
+    tempHpWisMultiplier: 1,
+    baseFormAc: null,
+    acBonusOnMinorAspect: 0,
+    attackDiceCount: 1,
+    attackDieSides: 6,
+    attackDamageType: 'PIERCING',
+    bonusPoisonDieSides: null,
+    bonusLightningDieSides: null,
+    physicalDamageReduction: 0,
+    grantsElementalResistances: false,
+    grantsFreeFlightReposition: false,
+    locksTargetBandOnHit: false,
+    inflictsProneSaveStr: false,
+  },
+  BEAST_DIRE_WOLF: {
+    id: 'BEAST_DIRE_WOLF',
+    isMinorAspect: false,
+    minLevel: 3,
+    baseEssenceCost: 2,
+    tempHpLevelMultiplier: 2,
+    tempHpWisMultiplier: 1,
+    baseFormAc: 13,
+    acBonusOnMinorAspect: 0,
+    attackDiceCount: 2,
+    attackDieSides: 6,
+    attackDamageType: 'PIERCING',
+    bonusPoisonDieSides: null,
+    bonusLightningDieSides: null,
+    physicalDamageReduction: 0,
+    grantsElementalResistances: false,
+    grantsFreeFlightReposition: false,
+    locksTargetBandOnHit: false,
+    inflictsProneSaveStr: true,
+  },
+  BEAST_CAVE_BEAR: {
+    id: 'BEAST_CAVE_BEAR',
+    isMinorAspect: false,
+    minLevel: 3,
+    baseEssenceCost: 2,
+    tempHpLevelMultiplier: 3,
+    tempHpWisMultiplier: 1,
+    baseFormAc: 14,
+    acBonusOnMinorAspect: 0,
+    attackDiceCount: 1,
+    attackDieSides: 12,
+    attackDamageType: 'SLASHING',
+    bonusPoisonDieSides: null,
+    bonusLightningDieSides: null,
+    physicalDamageReduction: 2,
+    grantsElementalResistances: false,
+    grantsFreeFlightReposition: false,
+    locksTargetBandOnHit: false,
+    inflictsProneSaveStr: false,
+  },
+  BEAST_SHADOW_VIPER: {
+    id: 'BEAST_SHADOW_VIPER',
+    isMinorAspect: false,
+    minLevel: 3,
+    baseEssenceCost: 2,
+    tempHpLevelMultiplier: 2,
+    tempHpWisMultiplier: 1,
+    baseFormAc: 14,
+    acBonusOnMinorAspect: 0,
+    attackDiceCount: 1,
+    attackDieSides: 8,
+    attackDamageType: 'PIERCING',
+    bonusPoisonDieSides: 6,
+    bonusLightningDieSides: null,
+    physicalDamageReduction: 0,
+    grantsElementalResistances: false,
+    grantsFreeFlightReposition: false,
+    locksTargetBandOnHit: false,
+    inflictsProneSaveStr: false,
+  },
+  BEAST_TIDAL_CROCODILE: {
+    id: 'BEAST_TIDAL_CROCODILE',
+    isMinorAspect: false,
+    minLevel: 5,
+    baseEssenceCost: 2,
+    tempHpLevelMultiplier: 2,
+    tempHpWisMultiplier: 2,
+    baseFormAc: 15,
+    acBonusOnMinorAspect: 0,
+    attackDiceCount: 2,
+    attackDieSides: 8,
+    attackDamageType: 'PIERCING',
+    bonusPoisonDieSides: null,
+    bonusLightningDieSides: null,
+    physicalDamageReduction: 0,
+    grantsElementalResistances: false,
+    grantsFreeFlightReposition: false,
+    locksTargetBandOnHit: true,
+    inflictsProneSaveStr: false,
+  },
+  BEAST_STORM_RAPTOR: {
+    id: 'BEAST_STORM_RAPTOR',
+    isMinorAspect: false,
+    minLevel: 9,
+    baseEssenceCost: 2,
+    tempHpLevelMultiplier: 2,
+    tempHpWisMultiplier: 1,
+    baseFormAc: 15,
+    acBonusOnMinorAspect: 0,
+    attackDiceCount: 2,
+    attackDieSides: 8,
+    attackDamageType: 'SLASHING',
+    bonusPoisonDieSides: null,
+    bonusLightningDieSides: 6,
+    physicalDamageReduction: 0,
+    grantsElementalResistances: false,
+    grantsFreeFlightReposition: true,
+    locksTargetBandOnHit: false,
+    inflictsProneSaveStr: false,
+  },
+  BEAST_ELDER_BEHEMOTH: {
+    id: 'BEAST_ELDER_BEHEMOTH',
+    isMinorAspect: false,
+    minLevel: 9,
+    baseEssenceCost: 3,
+    tempHpLevelMultiplier: 3,
+    tempHpWisMultiplier: 2,
+    baseFormAc: 16,
+    acBonusOnMinorAspect: 0,
+    attackDiceCount: 2,
+    attackDieSides: 10,
+    attackDamageType: 'BLUDGEONING',
+    bonusPoisonDieSides: null,
+    bonusLightningDieSides: null,
+    physicalDamageReduction: 3,
+    grantsElementalResistances: true,
+    grantsFreeFlightReposition: false,
+    locksTargetBandOnHit: false,
+    inflictsProneSaveStr: true,
+  },
+} as const;
+
+export function getDruidWildShapeFormSpec(formId: string | null): DruidWildShapeFormSpec | null {
+  if (formId === null) {
+    return null;
+  }
+  return DRUID_WILD_SHAPE_CATALOG[formId] ?? null;
+}

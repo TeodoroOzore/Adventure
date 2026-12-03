@@ -34,7 +34,7 @@ text-adventure/
 │   ├── i18n/                        # Resolucion de textos, plantillas gramaticales y diccionarios
 │   │   └── es/                      # Contenido base en espanol neutro
 │   ├── cli/                         # Adaptador de terminal: menus contextuales numerados y formato de salida
-│   └── index.ts                     # Punto de entrada de la aplicacion
+│   └── main.ts                      # Punto de entrada de la aplicacion (prohibidos archivos index.ts en src/)
 └── tests/                           # Pruebas unitarias, determinismo de seeds y tests guardianes
 ```
 

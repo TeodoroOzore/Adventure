@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import {
-  type GameCommand,
-  TimeSpan,
-  createInitialGameState,
-  dispatchCommand,
-} from '../src/core/index.js';
-import { createRulesCommandRegistry } from '../src/rules/index.js';
+import { dispatchCommand } from '../src/core/engine/command-bus.js';
+import type { GameCommand } from '../src/core/engine/engine-types.js';
+import { createInitialGameState } from '../src/core/engine/turn-execution-context.js';
+import { TimeSpan } from '../src/core/time/world-clock.js';
+import { createRulesCommandRegistry } from '../src/rules/rules-registry.js';
 
 describe('Transactional Command/Event Bus (Plan C)', () => {
   it('leaves GameState, WorldClock, and RNG cursors 100% untouched when a command is rejected', () => {

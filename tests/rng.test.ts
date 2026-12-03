@@ -9,7 +9,7 @@ import {
   normalizeSeed,
   pickOne,
   shuffleArray,
-} from '../src/core/index.js';
+} from '../src/core/rng/seeded-rng.js';
 
 describe('Hierarchical Deterministic PRNG (sfc32 + cyrb128)', () => {
   it('trims valid seeds and rejects empty or whitespace-only seeds', () => {

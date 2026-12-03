@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { extname, join, relative } from 'node:path';
+import { basename, extname, join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { getBootstrapMessage } from '../src/i18n/index.js';
+import { getBootstrapMessage } from '../src/i18n/system-formatters.js';
 
 const ROOT_DIR = process.cwd();
 const SRC_DIR = join(ROOT_DIR, 'src');
@@ -186,6 +186,32 @@ describe('Project Architectural and Worldbuilding Guardrails', () => {
           `Illegal upward import (${pattern}) in ${relative(ROOT_DIR, file)}`,
         ).toBe(false);
       }
+    }
+  });
+
+  it('forbids index.ts filenames anywhere inside src/ to enforce descriptive module names', () => {
+    const tsFiles = collectFiles(SRC_DIR, ['.ts']);
+    expect(tsFiles.length).toBeGreaterThan(0);
+
+    for (const file of tsFiles) {
+      expect(
+        basename(file).toLowerCase(),
+        `Forbidden index.ts filename found at ${relative(ROOT_DIR, file)}`,
+      ).not.toBe('index.ts');
+    }
+  });
+
+  it('enforces a strict maximum of 500 lines per TypeScript source file in src/', () => {
+    const MAX_LINES_PER_SRC_FILE = 500;
+    const tsFiles = collectFiles(SRC_DIR, ['.ts']);
+    expect(tsFiles.length).toBeGreaterThan(0);
+
+    for (const file of tsFiles) {
+      const lineCount = readFileSync(file, 'utf-8').split(/\r?\n/).length;
+      expect(
+        lineCount,
+        `Source file ${relative(ROOT_DIR, file)} has ${lineCount} lines (exceeds ${MAX_LINES_PER_SRC_FILE}-line limit)`,
+      ).toBeLessThanOrEqual(MAX_LINES_PER_SRC_FILE);
     }
   });
 

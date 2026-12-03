@@ -2,17 +2,20 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createInitialGameState, dispatchCommand } from '../src/core/index.js';
-import { formatFallenHeroEpitaph } from '../src/i18n/index.js';
+import { dispatchCommand } from '../src/core/engine/command-bus.js';
+import { createInitialGameState } from '../src/core/engine/turn-execution-context.js';
+import { formatFallenHeroEpitaph } from '../src/i18n/system-formatters.js';
 import {
-  CharacterAlreadyFallenError,
-  SaveIntegrityError,
   listActiveIronmanSaves,
   listCemeteryMemorials,
   loadIronmanSave,
   syncIronmanPersistence,
-} from '../src/persistence/index.js';
-import { createRulesCommandRegistry } from '../src/rules/index.js';
+} from '../src/persistence/ironman-storage.js';
+import {
+  CharacterAlreadyFallenError,
+  SaveIntegrityError,
+} from '../src/persistence/ironman-types.js';
+import { createRulesCommandRegistry } from '../src/rules/rules-registry.js';
 
 describe('Ironman Multi-Slot Persistence, SHA-256 Tamper Detection, and Cemetery', () => {
   let tempRoot: string;

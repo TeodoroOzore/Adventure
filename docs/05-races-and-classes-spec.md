@@ -8,7 +8,7 @@ Este documento registra el diseno nivelado y auditado de los **13 tipos de dano*
 
 ### 1.1 Tipos de dano (13)
 - **Fisicos (3)**: `SLASHING` (Cortante), `PIERCING` (Perforante), `BLUDGEONING` (Contundente).
-- **Elementales y misticos (10)**: `FIRE` (Fuego), `COLD` (Frio), `LIGHTNING` (Rayo), `THUNDER` (Trueno), `POISON` (Veneno), `ACID` (Acido), `NECROTIC` (Necrotico), `RADIANT` (Radiante), `PSYCHIC` (Psiquico) y `ARCANE` (Arcano).
+- **Elementales y misticos (10)**: `FIRE` (Fuego), `COLD` (Frio), `LIGHTNING` (Rayo), `THUNDER` (Trueno), `POISON` (Veneno), `ACID` (Acido), `NECROTIC` (Necrotico), `RADIANT` (Sagrado), `PSYCHIC` (Psiquico) y `ARCANE` (Arcano).
 
 ### 1.2 Categorias y Propiedades de Armas
 - **Categorias de competencia (`WeaponCategory`)**: `SIMPLE_MELEE`, `SIMPLE_RANGED`, `MARTIAL_MELEE`, `MARTIAL_RANGED`, `ARCANE_FOCUS_STAFF` y `NATURAL`.
@@ -28,9 +28,10 @@ Este documento registra el diseno nivelado y auditado de los **13 tipos de dano*
 - **Guerrero**: `3` (Niv 1) -> `4` (Niv 4) -> `5` (Niv 10) -> `6` (Niv 16) + **Maestro Tactico** en Niv 9 (sustituir la maestria de un golpe por `PUSH`, `SAP` o `SLOW`).
 - **Barbaro**: `2` (Niv 1) -> `3` (Niv 4) -> `4` (Niv 10).
 - **Picaro**: `2` (Niv 1) -> `3` (Niv 10).
-- **Monje, Paladin y Explorador**: `2` fijas desde Niv 1.
+- **Paladin y Explorador**: `2` (Niv 1) -> `3` (Niv 9).
+- **Monje**: `2` fijas desde Niv 1.
 - **Chaman y Bardo**: `1` (Niv 1) -> `2` (Niv 5).
-- **Brujo (`PATRON_BLADE_PACT`)**: `1` maestria en su arma de pacto.
+- **Brujo (`PACT_BLADE`, Niv 3+)**: `1` maestria en su hoja simple de pacto (`DAGGER`, `SICKLE`, `HANDAXE`, `SPEAR`).
 - **Dote `WEAPON_MASTER` (Maestro de Armas)**: `+1 FUE` y `+1` ranura de Maestria de Arma para cualquier clase competente con el arma elegida.
 
 ---
@@ -63,9 +64,30 @@ Todas las razas otorgan exactamente **`+3` puntos totales de atributo** (sin sup
 
 ---
 
-## 3. Las 14 Clases Auditadas (Minimo 3 Habilidades, Competencias y Recursos Duales)
+## 3. Las 14 Clases Auditadas (Cero Subclases, Cero Niveles Muertos, 87 Tecnicas y 6 Vectores de Mundo)
 
-Todas las clases cuentan con al menos **3 competencias de habilidad** (`4` + `2..4` Pericias en Picaro y Bardo; `3` + `1` Pericia en Explorador), competencias granulares de armas/armaduras y funciones activas ejecutables para sus **2 recursos** de Nivel 1 a 20:
-- **Marciales (`Vigor + Unico`)**: Guerrero (`Adrenalina`), Picaro (`Subterfugio`), Monje (`Ki`) y Barbaro (`Furia`).
-- **Misticas (`Mana + Unico`)**: Mago (`Concentracion`), Sacerdote (`Fe`), Hechicero (`Metamagia`), Brujo (`Favor`), Convocador (`Enlace`) y Druida (`Esencia Salvaje`, con *Aspecto Menor* desde Nivel 1 y *Forma Salvaje* completa desde Nivel 3).
-- **Hibridas (`Vigor + Mana`)**: Paladin (*Castigo Juramentado* y *Aura*), Explorador (*Marca del Cazador* `d6..d10`), Chaman (*Armas Imbuidas* incluyendo `Trueno` y *Totems* `1..4`) y Bardo (*Inspiracion* `d6..d12`, *Floreos* y *Polifacetico*).
+Todas las 14 clases prescinden de subclases rigidas en Nivel 1 (`subclassChoicesAtLevelOne: []`), integrando sus doctrinas, polaridades, pactos, enlaces y juramentos dentro de una progresion completa de **Nivel 1 a 20 sin niveles muertos**, con Capstone de atributo a tope `22` (`24` en Barbaro), `87` tecnicas activas deterministas y perfiles completos en los **6 Vectores de Interaccion con el Mundo** (`GUILD_CONTRACTS`, `PREP_AND_ANALYSIS`, `TRAVEL_AND_CAMP`, `EXPLORATION_AND_INFILTRATION`, `SOCIAL_AND_FACTIONS`, `CLASS_OBLIGATIONS_AND_REPUTATION`):
+
+### 3.1 Economia Global Anti-Fugas (Plan V1 + Plan M1 + Descanso Corto)
+- **Plan V1 de Vigor**: Marciales `6 + 2*nivel + mod CON + min(8, equip)`; Hibridas `4 + nivel + mod CON + min(8, equip)`.
+- **Plan M1 de Mana**: Misticas `4 + 4*nivel + modCast + min(12, equip)`; Hibridas `2 + 2*nivel + modCast + min(8, equip)`.
+- **Descanso Corto (`1h`)**: Exige gastar `>= 1` Dado de Golpe (`hitDiceToSpend >= 1`). Recupera `40%` Vigor (`55%` Guerrero Niv 7+), `20%` Mana (`35%` Mago en su primer Descanso Corto por ciclo; `35%` Mana + `+1 Favor` en Brujo Niv 2+), y `50%` en Subterfugio, Ki, Fe, Metamagia, Enlace y Esencia Salvaje.
+
+### 3.2 Los 3 Bloques Simetricos de Clases
+- **Marciales (`VIGOR` + Recurso Exclusivo, `37` Tecnicas)**:
+  - **Guerrero (`ADRENALINE`)**: 5 Doctrinas Adaptativas por equipo equipado, Oleada de Accion, Indomable, Rompeconjuros y 4 ataques al Niv 20 (`critico 19-20`).
+  - **Picaro (`SUBTERFUGE`)**: Pericia `2 -> 4`, Ataque Furtivo `1d6..10d6`, Golpe Astuto/taimado, Toxina Veloz, Evasion y Talento Fiable.
+  - **Monje (`KI`)**: Artes Marciales `d6..d12`, Rafaga de Ki (`2 -> 3` golpes), Desviar Ataques, Golpe Aturdidor, Voluntad de Diamante (6 salvaciones) y Palma Vibrante.
+  - **Barbaro (`FURY`)**: Furia de Sangre (`50%` resistencia fisica + elemental totemica en Niv 6), Ataque Temerario, Golpe Brutal `1d10..3d10` y Campeon Primigenio (`FUE/CON 24`).
+- **Misticas (`MANA` + Recurso Exclusivo, `22` Tecnicas)**:
+  - **Mago (`ERUDITION` — Erudicion)**: Grimorio ilimitado por pergaminos (`1h * rango` de tesis), descuento de Mana (`-2 Mana/pto`, unica via legal a `0 Mana`) o aumento de CD (`+1..+2`), Calculo de Presagio y Sobrecanalizar.
+  - **Sacerdote (`FAITH`)**: Culto de la Llama Eterna (polaridad *Llama Viva* `RADIANT` y *Ceniza Sacra* `NECROTIC`), postura puramente defensiva (armas simples + escudo), conjuros exclusivos con compuerta de `1 Fe` y accion `PRIEST_PRAYER` (`3` bendiciones deterministas).
+  - **Hechicero (`METAMAGIC`)**: Sintonizacion con los **4 Elementos Naturales (`FIRE`, `LIGHTNING`, `POISON`, `COLD`)**, Resiliencia Primordial (`CA 13 + DES` y `+1 PG/nivel`), `8` Metamagias y Fuente de Magia con friccion asimetrica.
+  - **Brujo (`FAVOR`)**: Repertorio compacto (`max 8` conjuros numerados + `ARCANE_DISCHARGE`), **Evolucion Exclusiva en 3 Grados**, `8` Invocaciones Ocultas y **Hoja de Pacto (`PACT_BLADE`)** sobre hojas simples (`DAGGER`, `SICKLE`, `HANDAXE`, `SPEAR`).
+  - **Convocador (`BOND`)**: `14` Entidades Vinculadas (`2h * rango`: Elementales con `50%` replicacion de conjuros, Criaturas fisicas/mundo y Constructos/Golems runicos de roca/obsidiana/magnetita), `14` Sobrecargas unicas por entidad, `5` Simbiosis sensoriales y `4` conjuros ofensivos de enlace.
+  - **Druida (`WILD_ESSENCE`)**: Tabu organico contra armaduras/escudos de metal forjado, `9` Formas Salvajes deterministas (`Aspectos Menores` desde Niv 1 y bestias completas desde Niv 3 con golpes `SAB` y multiataque en Niv 5) y conjuracion en forma bestial en Niv 13+.
+- **Hibridas (Simetria `2x2`: `VIGOR + MANA` en Paladin/Explorador y `MANA + VIGOR` en Chaman/Bardo, Rango Maximo III, `28` Tecnicas)**:
+  - **Paladin (`VIGOR` + `MANA`)**: Dualidad de la Llama Sagrada (`SACRED_FLAME` con pasivas defensivas/proteccion vs `ASHEN_PYRE` con pasivas ofensivas/punicion, y eleccion libre entre `RADIANT` y `NECROTIC` en activas), *Castigo Juramentado* acotado por rango (`1d6` Nv 1 -> `2d8/3d8/4d8`, `max 1/turno`), *Imposicion de Manos* con cupo de Descanso Largo, postura sin doble arma ni arqueria marcial, y *Auras de Presencia/Coraje*.
+  - **Explorador (`VIGOR` + `MANA`)**: Facultad de **Doma de Bestias Vivas en el Mundo** (`max 1` activa en 3 familias fisicas `FEROCIOUS` / `COLOSSAL` / `CUNNING`, evolucion real por `XP` en 4 etapas y liberacion o establo en Residencia del Gremio), *Marca del Cazador* `d6..d10` desde Nv 1 (sin concentracion desde Nv 6), *Cepo de Caza*, paridad Arco/Mosquete vs Doble Hoja y `WIS` competente en Nv 15.
+  - **Chaman (`MANA` + `VIGOR`)**: Mago elemental de combate directo con *Armas Imbuidas* (`FIRE`, `COLD`, `LIGHTNING`, `THUNDER`, `POISON` usando `WIS`), *Golpe Ancestral* con rebote/segundo impacto reducido en doble arma, **`6` Totems** con pulso inmediato al colocar + pasiva persistente (`Pulso Terraneo`, `Conductor de Tormenta` con Campo Estatico entre bandas, `Hogar de Brasas`, `Vigilia Ancestral`, `Bruma de Marea` y `Miasma Putrefacto` de Veneno/`ROT`), *Renacimiento Ancestral* y *Trance Espiritual* (`4h`, bloqueado por `STRESSED`).
+  - **Bardo (`MANA` + `VIGOR`)**: *Inspiracion* persistente `d6..d12`, `3` *Floreos de Espada* (`DEFENSIVE`, `SLASHING`, `MOBILE`, con *Floreo Maestro `1d6` gratis* desde Nv 14), *Cancion de Descanso* (`-1 STRESSED`), *Contracanto*, *Lengua de Plata* (`2..7 -> 8` preservando el `1` natural), `BARDIC_INSTRUMENT`, ensayo musical de `1h` y *Secretos Magicos* acotados (`2` en Nv 10, `4` en Nv 14).

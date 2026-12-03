@@ -1,17 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { CLASS_IDS, RACE_CATEGORIES, RACE_IDS } from '../src/core/index.js';
-import { getClassLabel, getRaceCategoryLabel, getRaceLabel } from '../src/i18n/index.js';
 import {
-  canEquipInSlot,
-  computeActorSheet,
-  computeUnarmoredBaseAc,
-  createActor,
-  getClassDefinition,
-  instantiateItemTemplate,
-  listRacesByCategory,
-  validatePointBuy,
-  validateStandardArray,
-} from '../src/rules/index.js';
+  CLASS_IDS,
+  RACE_CATEGORIES,
+  RACE_IDS,
+} from '../src/core/contracts/ancestries-and-classes.js';
+import { getClassLabel, getRaceCategoryLabel, getRaceLabel } from '../src/i18n/character-labels.js';
+import { createActor } from '../src/rules/actor/actor-factory.js';
+import { computeActorSheet } from '../src/rules/actor/actor-sheet.js';
+import { listRacesByCategory } from '../src/rules/ancestries/ancestry-registry.js';
+import { validatePointBuy, validateStandardArray } from '../src/rules/attributes/ability-scores.js';
+import { getClassDefinition } from '../src/rules/classes/class-registry.js';
+import { computeUnarmoredBaseAc } from '../src/rules/inventory/carry-load-and-armor.js';
+import { canEquipInSlot } from '../src/rules/inventory/equipment-slots.js';
+import { instantiateItemTemplate } from '../src/rules/inventory/item-catalog.js';
 
 describe('Character Creation, Attributes, 14 Races, 14 Classes, CLOTHING Armor, and Load', () => {
   it('validates Standard Array and 27-point Point Buy strictly', () => {
@@ -97,7 +98,7 @@ describe('Character Creation, Attributes, 14 Races, 14 Classes, CLOTHING Armor, 
       attributeMethod: 'STANDARD_ARRAY',
     });
     const goliathSheet = computeActorSheet(goliathBarb);
-    expect(goliathSheet.maxCarryLoad).toBe(23);
+    expect(goliathSheet.maxCarryLoad).toBe(29);
     expect(goliathSheet.armorClass).toBe(14);
     expect(goliathSheet.maxHp).toBe(12 + 2 + 1);
 
@@ -209,12 +210,13 @@ describe('Character Creation, Attributes, 14 Races, 14 Classes, CLOTHING Armor, 
       initialInventory: [
         instantiateItemTemplate('RATIONS', 'rat_1', 6),
         instantiateItemTemplate('CHAINMAIL', 'heavy_1', 1),
+        instantiateItemTemplate('FULL_PLATE', 'heavy_2', 1),
       ],
     });
 
     const atLimitSheet = computeActorSheet(gnomeMage);
-    expect(atLimitSheet.totalLoad).toBe(7);
-    expect(atLimitSheet.maxCarryLoad).toBe(7);
+    expect(atLimitSheet.totalLoad).toBe(13);
+    expect(atLimitSheet.maxCarryLoad).toBe(13);
     expect(atLimitSheet.isOverloaded).toBe(false);
 
     const overloadedActor = {
@@ -222,7 +224,7 @@ describe('Character Creation, Attributes, 14 Races, 14 Classes, CLOTHING Armor, 
       inventory: [...gnomeMage.inventory, instantiateItemTemplate('LONGSWORD', 'sw_1', 1)],
     };
     const overloadedSheet = computeActorSheet(overloadedActor);
-    expect(overloadedSheet.totalLoad).toBe(9);
+    expect(overloadedSheet.totalLoad).toBe(15);
     expect(overloadedSheet.isOverloaded).toBe(true);
     expect(overloadedSheet.disadvantageOnChecks).toBe(true);
     expect(overloadedSheet.checkDcPenalty).toBe(2);

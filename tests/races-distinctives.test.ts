@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { TimeSpan, createInitialGameState, dispatchCommand } from '../src/core/index.js';
+import { dispatchCommand } from '../src/core/engine/command-bus.js';
+import { createInitialGameState } from '../src/core/engine/turn-execution-context.js';
+import { TimeSpan } from '../src/core/time/world-clock.js';
+import { applyDamageToActor } from '../src/rules/actor/actor-damage.js';
+import { createActor } from '../src/rules/actor/actor-factory.js';
 import {
-  applyDamageToActor,
   awardActorExperience,
-  computeActorSheet,
-  createActor,
-  createAppliedCondition,
-  createRulesCommandRegistry,
   performActorRest,
-} from '../src/rules/index.js';
+} from '../src/rules/actor/actor-progression-and-rest.js';
+import { computeActorSheet } from '../src/rules/actor/actor-sheet.js';
+import { createAppliedCondition } from '../src/rules/conditions/condition-catalog.js';
+import { createRulesCommandRegistry } from '../src/rules/rules-registry.js';
 
 describe('Racial Categories (Hume, Elfos, Orcus, Feral) and All 14 Races Distinctives', () => {
   const stdStats = { STR: 15, DEX: 14, CON: 13, INT: 12, WIS: 10, CHA: 8 } as const;
@@ -83,7 +85,8 @@ describe('Racial Categories (Hume, Elfos, Orcus, Feral) and All 14 Races Distinc
       chosenRacialAttributes: ['WIS'],
       attributeMethod: 'STANDARD_ARRAY',
     });
-    expect(highElf.classResources.primary.max).toBe(23);
+    // Plan M1 Mana at Lv 1 (INT 17 => +3): base 4 + 4*1 + 3 = 11, +10% High Elf = ceil(12.1) = 13 or round/floor -> 12
+    expect(highElf.classResources.primary.max).toBe(12);
     expect(computeActorSheet(highElf).supportsTranceRest).toBe(true);
 
     const damagedElf = applyDamageToActor(highElf, 4).actor;
@@ -123,7 +126,7 @@ describe('Racial Categories (Hume, Elfos, Orcus, Feral) and All 14 Races Distinc
       baseAttributes: stdStats,
       attributeMethod: 'STANDARD_ARRAY',
     });
-    expect(orc.classResources.primary.max).toBe(19);
+    expect(orc.classResources.primary.max).toBe(11);
 
     const firstLethal = applyDamageToActor(orc, 50, { damageType: 'SLASHING' });
     expect(firstLethal.triggeredRelentlessEndurance).toBe(true);

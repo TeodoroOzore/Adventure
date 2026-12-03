@@ -1,6 +1,6 @@
 # Especificacion de Posicionamiento sin Cuadricula, Arsenal, Evolucion y Conjuros
 
-Este documento formaliza el sistema espacial de **3 posiciones tacticas sin cuadricula**, las **Maestrias de Armas por familia (`templateId`)**, el **catalogo de `87` chasis con evolucion en 5 grados y Sintonizacion**, y el **Compendio Curado de `136` Conjuros** (con reacciones, defensivos, sets exclusivos por clase y estudio externo del Mago).
+Este documento formaliza el sistema espacial de **3 posiciones tacticas sin cuadricula**, las **Maestrias de Armas por familia (`templateId`)**, el **catalogo de `88` chasis con evolucion en 5 grados, reglas de manos/focos y Sintonizacion**, y el **Compendio Curado de `159` Conjuros y `19` Variantes** (con aprendizaje tematico sin preparacion diaria, reacciones, defensivos, sets exclusivos por clase y estudio externo del Mago).
 
 ---
 
@@ -33,28 +33,34 @@ Definidas en `src/rules/damage-and-weapons/index.ts` y `src/rules/actor/index.ts
 
 ---
 
-## 3. Catalogo de `87` Chasis, Evolucion en 5 Grados y Sintonizacion (`Max 3`)
+## 3. Catalogo de `88` Chasis, Reglas de Manos/Focos, Evolucion en 5 Grados y Sintonizacion (`Max 3`)
 
-- **`87` Chasis base**: `27` armas + `4` canalizadores `FOCUS` + `16` armaduras + `3` escudos + `21` piezas de indumentaria/joyeria + `6` herramientas + `10` consumibles.
+- **`88` Chasis base**: `27` armas + `5` canalizadores `FOCUS` (`ARCANE_ORB`, `GRIMOIRE_FOCUS`, `RELIQUARY_SYMBOL`, `TOTEMIC_FETISH`, `BARDIC_INSTRUMENT`) + `16` armaduras + `3` escudos + `21` piezas de indumentaria/joyeria + `6` herramientas + `10` consumibles.
+- **Invariantes de Manos, Bastones, Foco Unico y Doble Arma**:
+  - `QUARTERSTAFF` (`ARCANE_FOCUS_STAFF`) es estrictamente **`TWO_HANDED` (`1d8 BLUDGEONING`)** y recibe `spellDcBonus` / `bonusManaMax` al evolucionar.
+  - **Prohibicion de Doble Foco**: Ningun personaje puede equipar dos canalizadores/bastones simultaneamente en `mainHand` y `offHand`; el bono total de equipo a CD/ataque de conjuro tiene tope duro de **`+3`**.
+  - **Distincion de Doble Arma (`AMBIDEXTROUS_DUAL_WEAPON_CLASSES`)**: Solo `WARRIOR`, `ROGUE`, `BARBARIAN`, `MONK`, `RANGER`, `BARD` y `SHAMAN` pueden empuñar dos armas a la vez (`mainHand + offHand`); bloqueado en `MAGE`, `PRIEST`, `SORCERER`, `WARLOCK`, `SUMMONER`, `DRUID` y `PALADIN`.
+  - **Tabu Organico del Druida**: `DRUID` rechaza armaduras y escudos fabricados con metales forjados (`IRON`, `COMMON_STEEL`, `DEEPFORGE_STEEL`), empleando cuero, madera, hueso o escama endurecida.
 - **5 Grados**: `BASE` -> `ADVANCED` (materiales raros no magicos) -> `MAGIC` (elemental/mistico, sin Sintonizacion) -> `EPIC` (nombre propio, exige Sintonizacion `1h`) -> `LEGENDARY` (existencia unica `1/1` por semilla `uniqueWorldKey` + historia `loreHistoryKey`, exige Sintonizacion `1h`, maximo `3` objetos sintonizados por personaje).
 
 ---
 
-## 4. Compendio Curado de `136` Conjuros, Sets Exclusivos y Estudio del Mago
+## 4. Compendio Curado de `159` Conjuros, `19` Variantes, Concentracion y Aprendizaje Tematico
 
-Implementado en `src/rules/spells/index.ts` (`18` Rango `0`, `30` Rango `I`, `28` Rango `II`, `26` Rango `III`, `18` Rango `IV` y `16` Rango `V` + `18` Variantes):
+Implementado en `src/rules/spells/spell-catalog.ts` (`18` Rango `0`, `38` Rango `I`, `34` Rango `II`, `30` Rango `III`, `22` Rango `IV` y `17` Rango `V` + `19` Variantes, incluyendo cobertura completa de `POISON` en Rangos I-V y `14` entidades vinculadas del Convocador):
 
-### 4.1 Posicionamiento, Movimiento Libre, Reacciones y Defensivos
-- **Desventaja espacial**: Los trucos y ataques de conjuro a distancia (`SHORT_NEAR` / `LONG_FAR`) sufren **Desventaja** en `MELEE`; en cambio, los conjuros que afectan a **todas las posiciones (`ALL_BANDS`)**, `SELF` o `MELEE_TOUCH` **no sufren Desventaja**.
-- **Conjuros de movimiento libre**: Conjuros como *Paso Brumoso*, *Zancada de Cefiro*, *Paso Reflejo Brumoso* o *Balada del Paso Veloz* desplazan `1` banda gratis ignorando trabazon y `SLOW`; *Puerta Dimensional*, *Permuta de Umbral* o *Senda de las Raices Antiguas* desplazan libremente hasta `2` bandas (`MELEE <-> FAR`).
-- **Conjuros de Reaccion (`REACTION`) y Defensivos**: Incluye `11` conjuros de Reaccion con disparador explicito (`ARCANE_AEGIS`, `ABSORB_ELEMENTS`, `FEATHER_DESCENT`, `HELLFIRE_REBUKE`, `OATH_INTERCEPTION_AEGIS`, `DISTRACTING_GLINT`, `TETHER_AEGIS_TRANSFER`, `REACTIVE_ESSENCE_SHIELD`, `MIST_REFLEX_STEP`, `ANCESTRAL_INTERVENTION`, `COUNTER_WEAVE`, `ARCANE_COUNTER_AEGIS`) y mas de `35` resguardos defensivos.
+### 4.1 Reglas Globales de Costo de Mana, Concentracion y Posicionamiento
+- **Cero Conjuros Numerados de `0 Mana` Pasivos**: Ningun conjuro de Rango `I..V` (incluidos Rituales y maestrias de nivel alto) cuesta `0 Mana` de forma pasiva (piso minimo `>= 1 Mana`). Unicamente gastar **`ERUDITION` (`Erudicion`)** del Mago en un conjuro nativo puede reducir su costo efectivo hasta `0 Mana`.
+- **Concentracion Activa (`activeConcentrationSpellId`)**: Solo puede mantenerse `1` conjuro de concentracion activo; recibir dano exige salvacion de `CON` (`CD = max(10, floor(dano / 2))`), y caer en `AGONY` (`0 PG`) la rompe al instante. Las invocaciones del `SUMMONER` se sostienen mediante reserva de `BOND` sin ocupar `activeConcentrationSpellId`.
+- **Cero Preparacion Diaria + Adquisicion Tematica**: No existe menu de preparacion matutina; todo conjuro en `knownSpellIds` esta listo para lanzarse, sujeto a cupos por clase/nivel (`getSpellLearningQuotaAtLevel`) y compuertas tematicas (`1h * rango` de tesis en `MAGE`, `1h` de ensayo en `BARD`, `2h * rango` de vinculacion en `SUMMONER`).
+- **Desventaja espacial y Movimiento libre**: Los ataques de conjuro a distancia (`SHORT_NEAR` / `LONG_FAR`) sufren **Desventaja** en `MELEE`, mientras `ALL_BANDS`, `SELF` y `MELEE_TOUCH` no la sufren. Conjuros de reposicionamiento desplazan `1` o `2` bandas ignorando `SLOW` y trabazon.
 
 ### 4.2 Sets Exclusivos de las 10 Clases y Regla del Mago (Plan A + Plan C)
-- **Sets Exclusivos (`exclusiveToClass`)**: Cada una de las `10` clases con Mana (`MAGE`, `PRIEST`, `SORCERER`, `WARLOCK`, `SUMMONER`, `DRUID`, `PALADIN`, `RANGER`, `SHAMAN`, `BARD`) posee al menos `4` conjuros exclusivos inaccesibles por subida de nivel para cualquier otra clase (incluyendo *Secretos Magicos* del Bardo, que solo toma conjuros compartidos `<= Rango III`).
+- **Sets Exclusivos (`exclusiveToClass`)**: Cada una de las `10` clases con Mana posee al menos `4` conjuros exclusivos inaccesibles por subida de nivel para cualquier otra clase (incluyendo *Secretos Magicos* del Bardo, acotados a `2` conjuros compartidos en Niv 10 y `4` en Niv 14 `<= Rango III`).
 - **Excepcion Erudita del Mago (Plan A + Plan C combinado)**:
   - Mediante `STUDY_MAGE_EXTERNAL_SPELL`, solo el **`MAGE`** puede estudiar pergaminos, codices o reliquias hallados en el mundo para memorizar **cualquier conjuro de cualquier clase** (incluidos los exclusivos), invirtiendo `2h * max(1, rango)` y superando `Conocimiento Arcano` (`CD = 12 + 2 * rango`).
-  - **Costo aumentado y cero sinergia de Concentracion**: Al lanzar un conjuro que no pertenece a la lista nativa de `MAGE`:
+  - **Costo aumentado y cero sinergia de Erudicion**: Al lanzar un conjuro que no pertenece a la lista nativa de `MAGE`:
     1. Paga un **sobrecosto de Mana** (`+1 Mana` en Rangos `0..II`, incluso en trucos; `+2 Mana` en Rangos `III..V`).
-    2. **No aporta carga a `CONCENTRATION`** ni permite gastar `CONCENTRATION` para reducir Mana o subir CD.
-    3. No recibe jamas el lanzamiento gratuito de Nivel 20 (`0 Mana`), y si el conjuro exige `Enlace` (`bondReserveCost`), bloquea `bondReserveCost * 5` de Mana maximo mientras dure la invocacion.
-  - **Rango `V` bloqueado por mision**: Los `16` conjuros de Rango `V` exigen siempre desbloqueo previo via `QUEST_OR_FACTION_REWARD`.
+    2. **No aporta carga a `ERUDITION`** ni permite gastar `ERUDITION` para reducir Mana o subir CD, y los conjuros exclusivos de `WARLOCK` permanecen siempre en Grado `1` de evolucion.
+    3. Si el conjuro exige `Enlace` (`bondReserveCost`), bloquea `bondReserveCost * 5` de Mana maximo mientras dure la invocacion.
+  - **Rango `V` bloqueado por mision**: Todos los conjuros de Rango `V` exigen desbloqueo previo via `QUEST_OR_FACTION_REWARD`.

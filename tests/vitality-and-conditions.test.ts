@@ -1,21 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import {
-  RngCursor,
-  TimeSpan,
-  createInitialGameState,
-  createRngState,
-  dispatchCommand,
-} from '../src/core/index.js';
-import { getConditionLabel, getLifeStateLabel } from '../src/i18n/index.js';
-import {
-  applyDamageToActor,
-  computeActorSheet,
-  createActor,
-  createAppliedCondition,
-  createRulesCommandRegistry,
-  healActor,
-  rollActorDeathSave,
-} from '../src/rules/index.js';
+import { dispatchCommand } from '../src/core/engine/command-bus.js';
+import { createInitialGameState } from '../src/core/engine/turn-execution-context.js';
+import { RngCursor, createRngState } from '../src/core/rng/seeded-rng.js';
+import { TimeSpan } from '../src/core/time/world-clock.js';
+import { getConditionLabel, getLifeStateLabel } from '../src/i18n/character-labels.js';
+import { applyDamageToActor } from '../src/rules/actor/actor-damage.js';
+import { createActor } from '../src/rules/actor/actor-factory.js';
+import { computeActorSheet } from '../src/rules/actor/actor-sheet.js';
+import { healActor, rollActorDeathSave } from '../src/rules/actor/actor-vitality-and-saves.js';
+import { createAppliedCondition } from '../src/rules/conditions/condition-catalog.js';
+import { createRulesCommandRegistry } from '../src/rules/rules-registry.js';
 
 describe('Agony State, Death Saving Throws, Elemental States, and Diseases (FEVER & ROT)', () => {
   const baseAttributes = { STR: 15, DEX: 14, CON: 13, INT: 12, WIS: 10, CHA: 8 } as const;

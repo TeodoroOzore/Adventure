@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import {
-  TIME_SECONDS,
-  TimeSpan,
   adjustResourceClamped,
-  advanceWorldClock,
   canSpendResource,
   createResourcePool,
+} from '../src/core/resources/resource-pool.js';
+import {
+  TIME_SECONDS,
+  TimeSpan,
+  advanceWorldClock,
   createWorldClock,
   getCalendarSnapshot,
-} from '../src/core/index.js';
-import { formatCalendarSnapshot } from '../src/i18n/index.js';
+} from '../src/core/time/world-clock.js';
+import { formatCalendarSnapshot } from '../src/i18n/system-formatters.js';
 
 describe('Unified Seconds World Clock and Resource Pools', () => {
   it('tracks 6-second combat rounds and crosses minute boundaries accurately', () => {

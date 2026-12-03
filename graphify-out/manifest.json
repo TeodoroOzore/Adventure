@@ -6,22 +6,10 @@
     "semantic_hash": "955ccafd31e83b925e0c54fd7156c559"
   },
   "package.json": {
-    "mtime": 1795722876.8411648,
-    "seen": 1795722969.1957848,
-    "ast_hash": "e8514983713a95957f7e5c81df7bfdd2",
-    "semantic_hash": "e8514983713a95957f7e5c81df7bfdd2"
-  },
-  "src/cli/index.ts": {
-    "mtime": 1795722819.1359613,
-    "seen": 1795722969.195787,
-    "ast_hash": "43d0d03f260011ece01a4e8ff81cd234",
-    "semantic_hash": "43d0d03f260011ece01a4e8ff81cd234"
-  },
-  "src/core/index.ts": {
-    "mtime": 1795783732.8234453,
-    "seen": 1795784195.2055182,
-    "ast_hash": "36f788cca8deb257e9ec620f794360bb",
-    "semantic_hash": "36f788cca8deb257e9ec620f794360bb"
+    "mtime": 1796128004.9280345,
+    "seen": 1796129859.764485,
+    "ast_hash": "31fbc25cbc2b4ee7b1647ac5f5725081",
+    "semantic_hash": ""
   },
   "src/i18n/es/system.json": {
     "mtime": 1795781273.7177167,
@@ -29,47 +17,11 @@
     "ast_hash": "0a53c401fcdd4a08a50d0cdba0c76c8a",
     "semantic_hash": "0a53c401fcdd4a08a50d0cdba0c76c8a"
   },
-  "src/i18n/index.ts": {
-    "mtime": 1795842093.5017142,
-    "seen": 1795842332.0169442,
-    "ast_hash": "be67c79522eef7cca2ec60108b280a93",
-    "semantic_hash": "be67c79522eef7cca2ec60108b280a93"
-  },
-  "src/index.ts": {
-    "mtime": 1795722877.9693842,
-    "seen": 1795722969.1957912,
-    "ast_hash": "5ef1d1e495ed7ba56e0be7d12b2beab8",
-    "semantic_hash": "5ef1d1e495ed7ba56e0be7d12b2beab8"
-  },
-  "src/persistence/index.ts": {
-    "mtime": 1795784108.7452893,
-    "seen": 1795784195.2055335,
-    "ast_hash": "973d70492cd996274db3a8aa6111030e",
-    "semantic_hash": "973d70492cd996274db3a8aa6111030e"
-  },
-  "src/procgen/index.ts": {
-    "mtime": 1795722813.5480528,
-    "seen": 1795722969.1957934,
-    "ast_hash": "1445c63864db369a15af2ba4c85de9a3",
-    "semantic_hash": "1445c63864db369a15af2ba4c85de9a3"
-  },
-  "src/rules/index.ts": {
-    "mtime": 1795824395.8861282,
-    "seen": 1795824717.0487626,
-    "ast_hash": "2d03cda260a417a15981572afa42b23e",
-    "semantic_hash": "2d03cda260a417a15981572afa42b23e"
-  },
-  "src/systems/index.ts": {
-    "mtime": 1795722814.713606,
-    "seen": 1795722969.1957955,
-    "ast_hash": "5632a984455710c35f0e61e053328255",
-    "semantic_hash": "5632a984455710c35f0e61e053328255"
-  },
   "tests/guardrails.test.ts": {
-    "mtime": 1795784108.7505853,
-    "seen": 1795784195.2055547,
-    "ast_hash": "5d2a20c1b11258632e26d2a5cdc690bd",
-    "semantic_hash": "5d2a20c1b11258632e26d2a5cdc690bd"
+    "mtime": 1796129454.3091416,
+    "seen": 1796129859.7650406,
+    "ast_hash": "3bf2821516122a8b89dfe23aed8f489f",
+    "semantic_hash": ""
   },
   "tsconfig.build.json": {
     "mtime": 1795722548.5867858,
@@ -83,196 +35,1036 @@
     "ast_hash": "5d02a25820661dfd712a3c3cc613a7c4",
     "semantic_hash": "5d02a25820661dfd712a3c3cc613a7c4"
   },
-  "src/core/contracts/dice.ts": {
-    "mtime": 1795781155.706375,
-    "seen": 1795781373.3222964,
-    "ast_hash": "594dd7f31c150e19c02189e2ace9da7a",
-    "semantic_hash": "594dd7f31c150e19c02189e2ace9da7a"
-  },
-  "src/core/engine/index.ts": {
-    "mtime": 1795783731.1574116,
-    "seen": 1795784195.2055166,
-    "ast_hash": "9a63a8bdf82c2b41d0880ef4b7b83b72",
-    "semantic_hash": "9a63a8bdf82c2b41d0880ef4b7b83b72"
-  },
-  "src/core/resources/index.ts": {
-    "mtime": 1795781313.0971029,
-    "seen": 1795781373.322301,
-    "ast_hash": "8b23f196782b06084280740b1790bc1a",
-    "semantic_hash": "8b23f196782b06084280740b1790bc1a"
-  },
-  "src/core/rng/index.ts": {
-    "mtime": 1795780998.1934893,
-    "seen": 1795781373.3223016,
-    "ast_hash": "34c6c7d1f5dbdc06588e981473ed9335",
-    "semantic_hash": "34c6c7d1f5dbdc06588e981473ed9335"
-  },
-  "src/core/time/index.ts": {
-    "mtime": 1795781313.1057696,
-    "seen": 1795781373.3223028,
-    "ast_hash": "08fa6b5c1fb048cc5cd711358bf63ad4",
-    "semantic_hash": "08fa6b5c1fb048cc5cd711358bf63ad4"
-  },
-  "src/rules/dice/index.ts": {
-    "mtime": 1795781313.0991163,
-    "seen": 1795781373.3223114,
-    "ast_hash": "c5a0bc1a120c4dd7620b8a338b55c95b",
-    "semantic_hash": "c5a0bc1a120c4dd7620b8a338b55c95b"
-  },
   "tests/dice.test.ts": {
-    "mtime": 1795781282.369635,
-    "seen": 1795781373.322315,
-    "ast_hash": "b07caaf249cce13a5dfdda9c14268b44",
-    "semantic_hash": "b07caaf249cce13a5dfdda9c14268b44"
+    "mtime": 1796129742.350421,
+    "seen": 1796129859.7650263,
+    "ast_hash": "635ff4786e73794b68704f51c42f90a0",
+    "semantic_hash": ""
   },
   "tests/engine-bus.test.ts": {
-    "mtime": 1795781284.1733584,
-    "seen": 1795781373.322316,
-    "ast_hash": "e18c948cc4ebffc77cf13de0c2385651",
-    "semantic_hash": "e18c948cc4ebffc77cf13de0c2385651"
+    "mtime": 1796129290.1211317,
+    "seen": 1796129859.7650301,
+    "ast_hash": "800ca28772fdcac29f8142cf6739913b",
+    "semantic_hash": ""
   },
   "tests/rng.test.ts": {
-    "mtime": 1795781279.2341685,
-    "seen": 1795781373.3223193,
-    "ast_hash": "c6f82e23dfa9b72ba3687aaffab437ab",
-    "semantic_hash": "c6f82e23dfa9b72ba3687aaffab437ab"
+    "mtime": 1796129742.257054,
+    "seen": 1796129859.7650635,
+    "ast_hash": "ae89f46c8b43a16510e09f1672c37200",
+    "semantic_hash": ""
   },
   "tests/time-and-resources.test.ts": {
-    "mtime": 1795781280.902879,
-    "seen": 1795781373.3223205,
-    "ast_hash": "c3054a4e758d7c2b4b9469012f927518",
-    "semantic_hash": "c3054a4e758d7c2b4b9469012f927518"
-  },
-  "src/core/contracts/actor.ts": {
-    "mtime": 1795841480.13591,
-    "seen": 1795842332.016922,
-    "ast_hash": "944b72fce7860a8d938551af403ae98e",
-    "semantic_hash": "944b72fce7860a8d938551af403ae98e"
+    "mtime": 1796129742.2175786,
+    "seen": 1796129859.7650664,
+    "ast_hash": "c66b83428172870cb6745e8d67895c57",
+    "semantic_hash": ""
   },
   "src/i18n/es/character.json": {
-    "mtime": 1795842083.7166605,
-    "seen": 1795842332.0169368,
-    "ast_hash": "ee7bdb5560fe6d406ba9899e6e2d5c39",
-    "semantic_hash": "ee7bdb5560fe6d406ba9899e6e2d5c39"
-  },
-  "src/rules/actor/index.ts": {
-    "mtime": 1795842128.3478074,
-    "seen": 1795842332.016951,
-    "ast_hash": "96bb80184e193059c9e445cbdd0553f2",
-    "semantic_hash": "96bb80184e193059c9e445cbdd0553f2"
-  },
-  "src/rules/ancestries/index.ts": {
-    "mtime": 1795804472.6607769,
-    "seen": 1795804591.9948423,
-    "ast_hash": "b1be365d4d9124115b09740e37094ec5",
-    "semantic_hash": "b1be365d4d9124115b09740e37094ec5"
-  },
-  "src/rules/attributes/index.ts": {
-    "mtime": 1795783734.5351214,
-    "seen": 1795784195.2055395,
-    "ast_hash": "cdabaaf35eed8ba2b5ec72ac035691c5",
-    "semantic_hash": "cdabaaf35eed8ba2b5ec72ac035691c5"
-  },
-  "src/rules/classes/index.ts": {
-    "mtime": 1795824640.7821853,
-    "seen": 1795824717.0487459,
-    "ast_hash": "8d1a778368cb0f1a9a50eae4f0c8f952",
-    "semantic_hash": "8d1a778368cb0f1a9a50eae4f0c8f952"
-  },
-  "src/rules/conditions/index.ts": {
-    "mtime": 1795803778.0167656,
-    "seen": 1795804591.9948483,
-    "ast_hash": "0efc0d6a8fea76a5b00c1d6458cc80e0",
-    "semantic_hash": "0efc0d6a8fea76a5b00c1d6458cc80e0"
-  },
-  "src/rules/inventory/index.ts": {
-    "mtime": 1795824640.7562902,
-    "seen": 1795824717.0487645,
-    "ast_hash": "cdfab50802cdeb7002ea0ee0e446c660",
-    "semantic_hash": "cdfab50802cdeb7002ea0ee0e446c660"
+    "mtime": 1796177327.1341949,
+    "seen": 1796177899.81618,
+    "ast_hash": "86340d8be6fe6ed9085625d3468fd2f4",
+    "semantic_hash": ""
   },
   "tests/character-and-rules.test.ts": {
-    "mtime": 1795787283.5827904,
-    "seen": 1795787296.1077046,
-    "ast_hash": "1f6ec989d0efbf0852f3ca60ce7753fc",
-    "semantic_hash": "1f6ec989d0efbf0852f3ca60ce7753fc"
+    "mtime": 1796129742.3571324,
+    "seen": 1796129859.7650175,
+    "ast_hash": "41fb561709aee7da11e9889c4688a9e8",
+    "semantic_hash": ""
   },
   "tests/ironman-persistence.test.ts": {
-    "mtime": 1795784080.8825693,
-    "seen": 1795784195.2055562,
-    "ast_hash": "231be99f23963bf103323575c9506e39",
-    "semantic_hash": "231be99f23963bf103323575c9506e39"
+    "mtime": 1796129742.3596528,
+    "seen": 1796129859.765047,
+    "ast_hash": "7ae0426ba5a254edf5379891315db825",
+    "semantic_hash": ""
   },
   "tests/vitality-and-conditions.test.ts": {
-    "mtime": 1795787238.3753328,
-    "seen": 1795787296.107715,
-    "ast_hash": "608104a3e07f924a6389e3f2511664a0",
-    "semantic_hash": "608104a3e07f924a6389e3f2511664a0"
-  },
-  "src/rules/classes/resources-and-mechanics.ts": {
-    "mtime": 1795842128.257355,
-    "seen": 1795842332.0169578,
-    "ast_hash": "f13f8214f905834df82b9bc2ada46bd4",
-    "semantic_hash": "f13f8214f905834df82b9bc2ada46bd4"
-  },
-  "src/rules/damage-and-weapons/index.ts": {
-    "mtime": 1795841482.2631798,
-    "seen": 1795842332.0169609,
-    "ast_hash": "4bc32c45ae064c83e7b44e47c40fc305",
-    "semantic_hash": "4bc32c45ae064c83e7b44e47c40fc305"
-  },
-  "src/rules/progression/index.ts": {
-    "mtime": 1795803783.299203,
-    "seen": 1795804591.9948559,
-    "ast_hash": "11be69fd1a4e0dcd73d89dedf0ff2a48",
-    "semantic_hash": "11be69fd1a4e0dcd73d89dedf0ff2a48"
+    "mtime": 1796129290.1993752,
+    "seen": 1796129859.765071,
+    "ast_hash": "33ad91cec6609e4e8be34caa9a3bec24",
+    "semantic_hash": ""
   },
   "tests/classes-and-progression.test.ts": {
-    "mtime": 1795804529.749432,
-    "seen": 1795804591.994861,
-    "ast_hash": "f36f7d7c76eb90eb405d6cead14d6708",
-    "semantic_hash": "f36f7d7c76eb90eb405d6cead14d6708"
+    "mtime": 1796177847.0334735,
+    "seen": 1796177899.816413,
+    "ast_hash": "20c2b82e51829c805e5f6a0878bf6301",
+    "semantic_hash": ""
   },
   "tests/races-distinctives.test.ts": {
-    "mtime": 1795804418.9622629,
-    "seen": 1795804591.9948683,
-    "ast_hash": "e61c258137499f0ebffade81b4221359",
-    "semantic_hash": "e61c258137499f0ebffade81b4221359"
+    "mtime": 1796129742.3000188,
+    "seen": 1796129859.7650588,
+    "ast_hash": "2f73f3bdef011762b323bf63fd650271",
+    "semantic_hash": ""
   },
   "tests/weapon-mastery-and-balance-audit.test.ts": {
-    "mtime": 1795804472.6579332,
-    "seen": 1795804591.994875,
-    "ast_hash": "e22c9fd41e31bb39bb3c110344edb0fa",
-    "semantic_hash": "e22c9fd41e31bb39bb3c110344edb0fa"
+    "mtime": 1796129742.1274202,
+    "seen": 1796129859.7650747,
+    "ast_hash": "6730d9932d9d1aa90c12c29ac421a8e5",
+    "semantic_hash": ""
   },
   "src/i18n/es/items.json": {
-    "mtime": 1795824398.0266428,
-    "seen": 1795824717.048727,
-    "ast_hash": "a979280853f280832fdfb839b9e17572",
-    "semantic_hash": "a979280853f280832fdfb839b9e17572"
+    "mtime": 1796177329.428496,
+    "seen": 1796177899.8161817,
+    "ast_hash": "f7d35025228b627508b64c72a0a3ef9c",
+    "semantic_hash": ""
   },
   "src/i18n/es/spells.json": {
-    "mtime": 1795842086.4369764,
-    "seen": 1795842332.0169406,
-    "ast_hash": "d967c700573b3e1d75a5690e24ab6396",
-    "semantic_hash": "d967c700573b3e1d75a5690e24ab6396"
-  },
-  "src/rules/equipment-evolution/index.ts": {
-    "mtime": 1795824640.7425048,
-    "seen": 1795824717.048761,
-    "ast_hash": "777f6c8e77d7ef2fcee61cd6164515ba",
-    "semantic_hash": "777f6c8e77d7ef2fcee61cd6164515ba"
-  },
-  "src/rules/spells/index.ts": {
-    "mtime": 1795842128.3438737,
-    "seen": 1795842332.016971,
-    "ast_hash": "a183a664f047250f98324da039b566fc",
-    "semantic_hash": "a183a664f047250f98324da039b566fc"
+    "mtime": 1796177334.3000653,
+    "seen": 1796177899.8161833,
+    "ast_hash": "459daee9fc1ff7dadba8adc5c4ca7fc7",
+    "semantic_hash": ""
   },
   "tests/equipment-and-spells.test.ts": {
-    "mtime": 1795842276.3909528,
-    "seen": 1795842332.016981,
-    "ast_hash": "c8b16657d025e764f405b625e96b442d",
-    "semantic_hash": "c8b16657d025e764f405b625e96b442d"
+    "mtime": 1796177341.967679,
+    "seen": 1796177899.816418,
+    "ast_hash": "b460ce1a39cccac30b45e92441045700",
+    "semantic_hash": ""
+  },
+  "tests/martial-block-audit.test.ts": {
+    "mtime": 1796129742.395336,
+    "seen": 1796129859.7650506,
+    "ast_hash": "0b2db359c4ac66fa676b6b02496d65b7",
+    "semantic_hash": ""
+  },
+  ".agents/rules/architecture-and-determinism.md": {
+    "mtime": 1795722557.8125682,
+    "seen": 1796043663.559131,
+    "ast_hash": "2af044a78ccd1e762a0285ed03d4d4b0",
+    "semantic_hash": ""
+  },
+  ".agents/rules/game-design-pillars.md": {
+    "mtime": 1795781276.4779375,
+    "seen": 1796043663.5591328,
+    "ast_hash": "95b9d7b9bea5c14b4e5d667be73b5b89",
+    "semantic_hash": ""
+  },
+  ".agents/rules/incremental-gamedev-workflow.md": {
+    "mtime": 1795722560.9237266,
+    "seen": 1796043663.5591352,
+    "ast_hash": "0a1f2a4edf2bd9cd34e799a33413206d",
+    "semantic_hash": ""
+  },
+  ".agents/rules/worldbuilding-and-language.md": {
+    "mtime": 1795722556.1911755,
+    "seen": 1796043663.5591373,
+    "ast_hash": "b1fcb94c3767fb876b63827231ae47ea",
+    "semantic_hash": ""
+  },
+  "AGENTS.md": {
+    "mtime": 1796129377.7261195,
+    "seen": 1796129859.7651064,
+    "ast_hash": "97b12c42434f920db6d45fd667d70a3e",
+    "semantic_hash": ""
+  },
+  "README.md": {
+    "mtime": 1796129452.507949,
+    "seen": 1796129859.7651095,
+    "ast_hash": "711f9feafa02f0ee4907bde639047f61",
+    "semantic_hash": ""
+  },
+  "docs/01-vision-and-pillars.md": {
+    "mtime": 1795923624.728709,
+    "seen": 1796043663.5591433,
+    "ast_hash": "e1dfa51d17da254f1b6325362a5a8fce",
+    "semantic_hash": ""
+  },
+  "docs/02-architecture.md": {
+    "mtime": 1796129379.457015,
+    "seen": 1796129859.7651196,
+    "ast_hash": "352b1d0f485239184e3e77abbac325e4",
+    "semantic_hash": ""
+  },
+  "docs/03-procedural-and-worldbuilding.md": {
+    "mtime": 1795780099.9548662,
+    "seen": 1796043663.5591478,
+    "ast_hash": "4709a1f6dc957d239571ac6ff676aae2",
+    "semantic_hash": ""
+  },
+  "docs/04-roadmap-and-workflow.md": {
+    "mtime": 1795784067.5806866,
+    "seen": 1796043663.55915,
+    "ast_hash": "48d206b3d2d5e82ef971605c9e555604",
+    "semantic_hash": ""
+  },
+  "docs/05-races-and-classes-spec.md": {
+    "mtime": 1796177849.0815732,
+    "seen": 1796177899.8164606,
+    "ast_hash": "e2d8249d64952a74944ab0f6788c482f",
+    "semantic_hash": ""
+  },
+  "docs/06-equipment-and-spells-spec.md": {
+    "mtime": 1796177499.8774707,
+    "seen": 1796177899.8164618,
+    "ast_hash": "af124912917375147b6131847d017ac7",
+    "semantic_hash": ""
+  },
+  "tests/mystic-block-audit.test.ts": {
+    "mtime": 1796129742.3933856,
+    "seen": 1796129859.7650554,
+    "ast_hash": "60fa029ac2385341f607af7389e152c1",
+    "semantic_hash": ""
+  },
+  "tests/global-14-classes-balance.test.ts": {
+    "mtime": 1796177488.8252258,
+    "seen": 1796177899.8164196,
+    "ast_hash": "69ec7019221d635bf2dbabebf27293c6",
+    "semantic_hash": ""
+  },
+  "tests/hybrid-block-audit.test.ts": {
+    "mtime": 1796177754.9800518,
+    "seen": 1796177899.8164225,
+    "ast_hash": "cf0fc4a118cabeac78be1e761d9aa744",
+    "semantic_hash": ""
+  },
+  "src/cli/cli-bootstrap.ts": {
+    "mtime": 1796128000.5617104,
+    "seen": 1796129859.7644925,
+    "ast_hash": "883d7fcff9cd2b66960c41bdfd10b44b",
+    "semantic_hash": ""
+  },
+  "src/core/contracts/abilities-and-skills.ts": {
+    "mtime": 1796127774.1514626,
+    "seen": 1796129859.764497,
+    "ast_hash": "c45f93ed5d732200ecfbd4596c0c59c9",
+    "semantic_hash": ""
+  },
+  "src/core/contracts/actor-state.ts": {
+    "mtime": 1796150347.3055527,
+    "seen": 1796177899.816156,
+    "ast_hash": "f52aae8a42d1f21cc904c520362ef92c",
+    "semantic_hash": ""
+  },
+  "src/core/contracts/ancestries-and-classes.ts": {
+    "mtime": 1796150343.1616008,
+    "seen": 1796177899.8161588,
+    "ast_hash": "46c423d946d74945866e7bf70e606c7c",
+    "semantic_hash": ""
+  },
+  "src/core/contracts/combat-and-items.ts": {
+    "mtime": 1796127775.851371,
+    "seen": 1796129859.7645087,
+    "ast_hash": "35f78a6af36d8da4b0009b591ab384cb",
+    "semantic_hash": ""
+  },
+  "src/core/contracts/dice-contracts.ts": {
+    "mtime": 1795781155.706375,
+    "seen": 1796129859.7645118,
+    "ast_hash": "594dd7f31c150e19c02189e2ace9da7a",
+    "semantic_hash": ""
+  },
+  "src/core/core-boundary.ts": {
+    "mtime": 1796127772.373298,
+    "seen": 1796129859.7645156,
+    "ast_hash": "b977b24c2db4713dfbbe16f316e2a5da",
+    "semantic_hash": ""
+  },
+  "src/core/engine/command-bus.ts": {
+    "mtime": 1796127866.5376742,
+    "seen": 1796129859.7645211,
+    "ast_hash": "21d959222d8328d36b8645b14de22e04",
+    "semantic_hash": ""
+  },
+  "src/core/engine/engine-types.ts": {
+    "mtime": 1796127862.5854714,
+    "seen": 1796129859.7645254,
+    "ast_hash": "f83af577c6a5ad027f8df1c82ca14610",
+    "semantic_hash": ""
+  },
+  "src/core/engine/turn-execution-context.ts": {
+    "mtime": 1796127864.5241053,
+    "seen": 1796129859.7645278,
+    "ast_hash": "e01d8a9961a2ac7763e4ff9ffcb310b5",
+    "semantic_hash": ""
+  },
+  "src/core/resources/resource-pool.ts": {
+    "mtime": 1795781313.0971029,
+    "seen": 1796129859.7645323,
+    "ast_hash": "8b23f196782b06084280740b1790bc1a",
+    "semantic_hash": ""
+  },
+  "src/core/rng/seeded-rng.ts": {
+    "mtime": 1795780998.1934893,
+    "seen": 1796129859.764535,
+    "ast_hash": "34c6c7d1f5dbdc06588e981473ed9335",
+    "semantic_hash": ""
+  },
+  "src/core/time/world-clock.ts": {
+    "mtime": 1795781313.1057696,
+    "seen": 1796129859.7645388,
+    "ast_hash": "08fa6b5c1fb048cc5cd711358bf63ad4",
+    "semantic_hash": ""
+  },
+  "src/i18n/character-labels.ts": {
+    "mtime": 1796129742.0856044,
+    "seen": 1796129859.7645419,
+    "ast_hash": "df0ad14fa429e63582e5985060acb234",
+    "semantic_hash": ""
+  },
+  "src/i18n/items-and-spells-labels.ts": {
+    "mtime": 1796127965.5671804,
+    "seen": 1796129859.764569,
+    "ast_hash": "bf6497caa96ee282a557dd9fa655582f",
+    "semantic_hash": ""
+  },
+  "src/i18n/system-formatters.ts": {
+    "mtime": 1796127961.8004036,
+    "seen": 1796129859.7645729,
+    "ast_hash": "e0b2f3bc69a74ff0c90d8bdcb330c297",
+    "semantic_hash": ""
+  },
+  "src/main.ts": {
+    "mtime": 1796128002.6634612,
+    "seen": 1796129859.7645767,
+    "ast_hash": "66cc16ac957d5daa6cb29e6e61b600f8",
+    "semantic_hash": ""
+  },
+  "src/persistence/ironman-storage.ts": {
+    "mtime": 1796127960.0388596,
+    "seen": 1796129859.7645802,
+    "ast_hash": "5baffb9793bf0bb4493d4cc87a7632f3",
+    "semantic_hash": ""
+  },
+  "src/persistence/ironman-types.ts": {
+    "mtime": 1796127958.4668398,
+    "seen": 1796129859.7645838,
+    "ast_hash": "887e6b7e617c3b26b6a0524df2a6d578",
+    "semantic_hash": ""
+  },
+  "src/procgen/procgen-boundary.ts": {
+    "mtime": 1796127997.757977,
+    "seen": 1796129859.764587,
+    "ast_hash": "fb1965291743d8f37e55eb802323cd67",
+    "semantic_hash": ""
+  },
+  "src/rules/actor/actor-combat-and-check-commands.ts": {
+    "mtime": 1796151139.1047938,
+    "seen": 1796177899.8161976,
+    "ast_hash": "6c53634f8fdf44435869adab315888dc",
+    "semantic_hash": ""
+  },
+  "src/rules/actor/actor-command-types.ts": {
+    "mtime": 1796129137.4097302,
+    "seen": 1796129859.764594,
+    "ast_hash": "be37b39188ddad5c70fa888470d29493",
+    "semantic_hash": ""
+  },
+  "src/rules/actor/actor-commands.ts": {
+    "mtime": 1796129742.134188,
+    "seen": 1796129859.7645974,
+    "ast_hash": "48b4964c8ade6bcf2a217c31b3e09020",
+    "semantic_hash": ""
+  },
+  "src/rules/actor/actor-damage.ts": {
+    "mtime": 1796151132.1440895,
+    "seen": 1796177899.8162036,
+    "ast_hash": "8a7da894624fe6fa6b9d59fcb7ab79b4",
+    "semantic_hash": ""
+  },
+  "src/rules/actor/actor-factory-helpers.ts": {
+    "mtime": 1796151035.9604583,
+    "seen": 1796177899.816205,
+    "ast_hash": "ccbcde289332f19a82a6e4467f2f3ec4",
+    "semantic_hash": ""
+  },
+  "src/rules/actor/actor-factory.ts": {
+    "mtime": 1796151038.1572018,
+    "seen": 1796177899.8162072,
+    "ast_hash": "a15b3cb218da84061f0be127b2b8a1a9",
+    "semantic_hash": ""
+  },
+  "src/rules/actor/actor-masteries-and-positioning.ts": {
+    "mtime": 1796129536.9572554,
+    "seen": 1796129859.7646093,
+    "ast_hash": "b1b2de33f4c30783dcdc1f5f722dd122",
+    "semantic_hash": ""
+  },
+  "src/rules/actor/actor-progression-and-rest.ts": {
+    "mtime": 1796151136.9686258,
+    "seen": 1796177899.8162107,
+    "ast_hash": "a139941620554bf51198208bbfc63f74",
+    "semantic_hash": ""
+  },
+  "src/rules/actor/actor-sheet-attributes.ts": {
+    "mtime": 1796151042.7144835,
+    "seen": 1796177899.8162122,
+    "ast_hash": "ddb085aad9d89addc4654553d40c5361",
+    "semantic_hash": ""
+  },
+  "src/rules/actor/actor-sheet-equipment.ts": {
+    "mtime": 1796151047.430197,
+    "seen": 1796177899.8162138,
+    "ast_hash": "7a5c0b5e6ec30f544bc358d0451da854",
+    "semantic_hash": ""
+  },
+  "src/rules/actor/actor-sheet.ts": {
+    "mtime": 1796151125.1560483,
+    "seen": 1796177899.8162153,
+    "ast_hash": "f99d45c13eede578ddd9a4469a07e269",
+    "semantic_hash": ""
+  },
+  "src/rules/actor/actor-time-hooks.ts": {
+    "mtime": 1796129742.1274202,
+    "seen": 1796129859.7646263,
+    "ast_hash": "3e8139c689ac07455674e3221eb29c68",
+    "semantic_hash": ""
+  },
+  "src/rules/actor/actor-types.ts": {
+    "mtime": 1796129742.1314468,
+    "seen": 1796129859.7646296,
+    "ast_hash": "0ebe98416d4bc59d1e6b5ed427394e82",
+    "semantic_hash": ""
+  },
+  "src/rules/actor/actor-vitality-and-saves.ts": {
+    "mtime": 1796129137.3963215,
+    "seen": 1796129859.7646325,
+    "ast_hash": "fee601dad4f9f605053062d91441fd5e",
+    "semantic_hash": ""
+  },
+  "src/rules/ancestries/ancestry-registry.ts": {
+    "mtime": 1796129742.138208,
+    "seen": 1796129859.7646358,
+    "ast_hash": "b95416b8bd0559879444e74ab7993421",
+    "semantic_hash": ""
+  },
+  "src/rules/ancestries/ancestry-types.ts": {
+    "mtime": 1796129742.134188,
+    "seen": 1796129859.764639,
+    "ast_hash": "cb44b14fd6aafbfc43c934db2ca011b3",
+    "semantic_hash": ""
+  },
+  "src/rules/ancestries/elf/dark-elf.ts": {
+    "mtime": 1796128136.8906865,
+    "seen": 1796129859.7646422,
+    "ast_hash": "6da1966e9bce85288ee574e4f81a57cc",
+    "semantic_hash": ""
+  },
+  "src/rules/ancestries/elf/high-elf.ts": {
+    "mtime": 1796128136.8844576,
+    "seen": 1796129859.7646453,
+    "ast_hash": "31526009c2c1a37c24136e1911127b0c",
+    "semantic_hash": ""
+  },
+  "src/rules/ancestries/elf/oceanic-elf.ts": {
+    "mtime": 1796129742.145883,
+    "seen": 1796129859.7646492,
+    "ast_hash": "d3e9a014e1423d58d9ed35a3285f91e1",
+    "semantic_hash": ""
+  },
+  "src/rules/ancestries/elf/sylvan-elf.ts": {
+    "mtime": 1796128136.8906865,
+    "seen": 1796129859.764652,
+    "ast_hash": "5eb11a31413f2c57bcc69f132bb3679d",
+    "semantic_hash": ""
+  },
+  "src/rules/ancestries/feral/galik.ts": {
+    "mtime": 1796128136.9176447,
+    "seen": 1796129859.764656,
+    "ast_hash": "a4d05c86f8a9ed682232f3a43c3369d8",
+    "semantic_hash": ""
+  },
+  "src/rules/ancestries/feral/ratosh.ts": {
+    "mtime": 1796128136.9146235,
+    "seen": 1796129859.7646587,
+    "ast_hash": "2bb788f582e8e57e0458e6a193a22157",
+    "semantic_hash": ""
+  },
+  "src/rules/ancestries/feral/saurian.ts": {
+    "mtime": 1796128136.9099367,
+    "seen": 1796129859.764662,
+    "ast_hash": "4a12908f3eb6730f07dbe18cc4d23d29",
+    "semantic_hash": ""
+  },
+  "src/rules/ancestries/hume/dwarf.ts": {
+    "mtime": 1796128136.8749094,
+    "seen": 1796129859.7646646,
+    "ast_hash": "d242435bbca5915014eac35b809f3f88",
+    "semantic_hash": ""
+  },
+  "src/rules/ancestries/hume/gnome.ts": {
+    "mtime": 1796128136.8834436,
+    "seen": 1796129859.7646675,
+    "ast_hash": "48e167de2b21fb641847311b4836f8dc",
+    "semantic_hash": ""
+  },
+  "src/rules/ancestries/hume/goliath.ts": {
+    "mtime": 1796128136.8789308,
+    "seen": 1796129859.7646704,
+    "ast_hash": "c0f786565429acc77f333a361786cf99",
+    "semantic_hash": ""
+  },
+  "src/rules/ancestries/hume/human.ts": {
+    "mtime": 1796128136.8728983,
+    "seen": 1796129859.7646737,
+    "ast_hash": "1259308e74b9324127835fb213deecc8",
+    "semantic_hash": ""
+  },
+  "src/rules/ancestries/orcus/goblin.ts": {
+    "mtime": 1796128136.9074087,
+    "seen": 1796129859.7646768,
+    "ast_hash": "bcd02a4f7486f8f8e17012f0223b866c",
+    "semantic_hash": ""
+  },
+  "src/rules/ancestries/orcus/orc.ts": {
+    "mtime": 1796128136.8995447,
+    "seen": 1796129859.76468,
+    "ast_hash": "bf25dd457ef6773d255bcf6e40a63988",
+    "semantic_hash": ""
+  },
+  "src/rules/ancestries/orcus/troll.ts": {
+    "mtime": 1796128136.905452,
+    "seen": 1796129859.7647,
+    "ast_hash": "8884f5f09e0fd7b34f66c9eb4e6d8033",
+    "semantic_hash": ""
+  },
+  "src/rules/ancestries/race-categories.ts": {
+    "mtime": 1796128136.8669183,
+    "seen": 1796129859.7647085,
+    "ast_hash": "ba8a3c1bced2714acfa1572f76a4e638",
+    "semantic_hash": ""
+  },
+  "src/rules/attributes/ability-scores.ts": {
+    "mtime": 1796129742.1742077,
+    "seen": 1796129859.7647119,
+    "ast_hash": "4d5165478e8e1019513fe0a1e2bb1c0f",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/class-progression-resolver.ts": {
+    "mtime": 1796150469.5451353,
+    "seen": 1796177899.816254,
+    "ast_hash": "13e076664a7f13cd8196abf27a3fb9f0",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/class-registry.ts": {
+    "mtime": 1796129742.1732087,
+    "seen": 1796129859.764718,
+    "ast_hash": "45a0031a707e617053ecd79850b7e21e",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/class-types.ts": {
+    "mtime": 1796129742.1780536,
+    "seen": 1796129859.764721,
+    "ast_hash": "1692312fb8e6351b3b80985da6a6065f",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/dual-resource-pools.ts": {
+    "mtime": 1796150399.4734876,
+    "seen": 1796177899.8162596,
+    "ast_hash": "bc13805c7b942645d5984e4e5a4e606f",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/hybrid/bard/bard-definition.ts": {
+    "mtime": 1796150956.8357198,
+    "seen": 1796177899.816261,
+    "ast_hash": "61c681a239d6b466fa15697509fc6acf",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/hybrid/bard/bard-mechanics.ts": {
+    "mtime": 1796150965.586426,
+    "seen": 1796177899.8162627,
+    "ast_hash": "00fc2b285ae26bc9d3cfe8caaf87a1ca",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/hybrid/bard/bard-techniques.ts": {
+    "mtime": 1796177548.203851,
+    "seen": 1796177899.8162642,
+    "ast_hash": "55f0384c740c1cae5a98c967c9d86095",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/hybrid/hybrid-technique-runner.ts": {
+    "mtime": 1796150975.162977,
+    "seen": 1796177899.816266,
+    "ast_hash": "a5eff9a44e6c942c7ffb2ab03d7b2adb",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/hybrid/hybrid-technique-types.ts": {
+    "mtime": 1796150577.935071,
+    "seen": 1796177899.8162675,
+    "ast_hash": "cc1a8c9759b559cdd2405d497d36f936",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/hybrid/paladin/paladin-definition.ts": {
+    "mtime": 1796150579.7918236,
+    "seen": 1796177899.8162694,
+    "ast_hash": "022b41f93ccb3c9c6e18162927d46cfe",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/hybrid/paladin/paladin-mechanics.ts": {
+    "mtime": 1796150581.649048,
+    "seen": 1796177899.8162708,
+    "ast_hash": "459b82aa13751b158dbed7fdf605d378",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/hybrid/paladin/paladin-techniques.ts": {
+    "mtime": 1796150583.5368629,
+    "seen": 1796177899.8162725,
+    "ast_hash": "ede1b5a7d232bbd5f53bdf4a1a6b6587",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/hybrid/ranger/ranger-definition.ts": {
+    "mtime": 1796150722.3021266,
+    "seen": 1796177899.8162768,
+    "ast_hash": "d40aeb93fef66a5e99261387c6beebc4",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/hybrid/ranger/ranger-mechanics.ts": {
+    "mtime": 1796150726.2172813,
+    "seen": 1796177899.8162782,
+    "ast_hash": "562533b3ed4abd639eaa6256ca0d6d94",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/hybrid/ranger/ranger-techniques.ts": {
+    "mtime": 1796177548.2249453,
+    "seen": 1796177899.81628,
+    "ast_hash": "7459cd93cfca203908a5f17fa1b20f69",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/hybrid/shaman/shaman-definition.ts": {
+    "mtime": 1796150866.0411725,
+    "seen": 1796177899.816281,
+    "ast_hash": "37143ed5a3fc0e120b2d2117ae42a90f",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/hybrid/shaman/shaman-mechanics.ts": {
+    "mtime": 1796177548.2387397,
+    "seen": 1796177899.8162825,
+    "ast_hash": "dcf0d828368667c2cae0a9c1be6e0bd1",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/hybrid/shaman/shaman-techniques.ts": {
+    "mtime": 1796150870.8214142,
+    "seen": 1796177899.816284,
+    "ast_hash": "cb7294f1da35cb639051ea94cf1208bc",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/martial/barbarian/barbarian-definition.ts": {
+    "mtime": 1796128714.0985773,
+    "seen": 1796129859.7647712,
+    "ast_hash": "02625b2378b927ba6d8e2cef0d65fb61",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/martial/barbarian/barbarian-mechanics.ts": {
+    "mtime": 1796128714.1784148,
+    "seen": 1796129859.7647743,
+    "ast_hash": "80b0d10b5db3592fb5061299a608262c",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/martial/barbarian/barbarian-techniques.ts": {
+    "mtime": 1796129680.4773145,
+    "seen": 1796129859.7647781,
+    "ast_hash": "c20a9722fcb4174be4b552c036a24df0",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/martial/martial-hit-damage.ts": {
+    "mtime": 1796128858.159163,
+    "seen": 1796129859.7647822,
+    "ast_hash": "a4ac709d8bd27fbad52a414ab6cfc258",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/martial/martial-strike-planning.ts": {
+    "mtime": 1796129680.4888735,
+    "seen": 1796129859.7647848,
+    "ast_hash": "9bdf16a065d9d9c79a051bfcc6683d63",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/martial/martial-strike-round.ts": {
+    "mtime": 1796129742.2219877,
+    "seen": 1796129859.764788,
+    "ast_hash": "1c5e25b57cf9f6bb9086ec5ffb94f605",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/martial/martial-technique-runner.ts": {
+    "mtime": 1796129742.2489994,
+    "seen": 1796129859.7647913,
+    "ast_hash": "2964d7bf794d0468768d76a90a3a1475",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/martial/martial-technique-types.ts": {
+    "mtime": 1796128714.149715,
+    "seen": 1796129859.7647939,
+    "ast_hash": "d4fd47f7a0887fbd91206038a1ace5b5",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/martial/martial-world-actions.ts": {
+    "mtime": 1796128714.1956172,
+    "seen": 1796129859.7647977,
+    "ast_hash": "6b9f4fb01e05486d2e0dc28011bf9502",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/martial/monk/monk-definition.ts": {
+    "mtime": 1796128714.0968251,
+    "seen": 1796129859.7648008,
+    "ast_hash": "3d25ab3864cb8e43aa62277803e0cb70",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/martial/monk/monk-mechanics.ts": {
+    "mtime": 1796128714.172464,
+    "seen": 1796129859.7648034,
+    "ast_hash": "261b3020dcd675d213a722d244cf1401",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/martial/monk/monk-techniques.ts": {
+    "mtime": 1796129680.5087657,
+    "seen": 1796129859.764806,
+    "ast_hash": "76e6561cd5cae5ff7983e449a3bf4408",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/martial/rogue/rogue-definition.ts": {
+    "mtime": 1796128714.0918665,
+    "seen": 1796129859.7648091,
+    "ast_hash": "5e0fbcd837d176128d6f85c3e027fda7",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/martial/rogue/rogue-mechanics.ts": {
+    "mtime": 1796129742.2266543,
+    "seen": 1796129859.7648125,
+    "ast_hash": "ca504d96384e7c5623ed21665f2a2f3a",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/martial/rogue/rogue-techniques.ts": {
+    "mtime": 1796128714.164185,
+    "seen": 1796129859.7648156,
+    "ast_hash": "3de640d9db095a803b9a4d59368783b9",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/martial/warrior/warrior-definition.ts": {
+    "mtime": 1796128714.0846963,
+    "seen": 1796129859.7648182,
+    "ast_hash": "05d81bb549db8032eb3028f7e82923f0",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/martial/warrior/warrior-mechanics.ts": {
+    "mtime": 1796128714.1547127,
+    "seen": 1796129859.7648213,
+    "ast_hash": "b7152a9ea17a465ab4f67d2a26e068c8",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/martial/warrior/warrior-techniques.ts": {
+    "mtime": 1796128714.1547127,
+    "seen": 1796129859.7648242,
+    "ast_hash": "a57db56e6f8c0e71aac571a808a6f132",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/mystic/druid/druid-definition.ts": {
+    "mtime": 1796128714.1163268,
+    "seen": 1796129859.7648275,
+    "ast_hash": "95028fa05b82b5279e9ead6638190e64",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/mystic/druid/druid-mechanics.ts": {
+    "mtime": 1796129680.5187957,
+    "seen": 1796129859.76483,
+    "ast_hash": "935d7c3effb0562e207d0a94e8197fa9",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/mystic/druid/druid-techniques.ts": {
+    "mtime": 1796129540.0301468,
+    "seen": 1796129859.764833,
+    "ast_hash": "a95d50b666d9bedc153af8eaad23dbc0",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/mystic/druid/druid-wild-shapes.ts": {
+    "mtime": 1796128714.631252,
+    "seen": 1796129859.7648358,
+    "ast_hash": "1c76222cf9dac09bef03019223a0c1ae",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/mystic/mage/mage-definition.ts": {
+    "mtime": 1796128714.103369,
+    "seen": 1796129859.764839,
+    "ast_hash": "dfdb479bece0dce88d0d0a8bcf5c1bd7",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/mystic/mage/mage-mechanics.ts": {
+    "mtime": 1796128714.201918,
+    "seen": 1796129859.764843,
+    "ast_hash": "16b19bd82962807b403e684e811fe6c5",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/mystic/mage/mage-techniques.ts": {
+    "mtime": 1796128714.207548,
+    "seen": 1796129859.764846,
+    "ast_hash": "adadc9881b2e9886be198ce8f4d5bacc",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/mystic/mystic-technique-runner.ts": {
+    "mtime": 1796129680.5704782,
+    "seen": 1796129859.76485,
+    "ast_hash": "dad2b6f6c5dcd51ba8211e6e3f5c1c52",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/mystic/mystic-technique-types.ts": {
+    "mtime": 1796128714.1969552,
+    "seen": 1796129859.7648535,
+    "ast_hash": "6d18c5005abd29f2e25168f7684edddf",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/mystic/priest/priest-definition.ts": {
+    "mtime": 1796128714.1099758,
+    "seen": 1796129859.7648568,
+    "ast_hash": "76e0a9c68cedc6242bf384ccd7588c0e",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/mystic/priest/priest-mechanics.ts": {
+    "mtime": 1796129742.255041,
+    "seen": 1796129859.7648606,
+    "ast_hash": "8d26e445fc1fd9cb4e059b878c6e4a5e",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/mystic/priest/priest-techniques.ts": {
+    "mtime": 1796129680.5359766,
+    "seen": 1796129859.764863,
+    "ast_hash": "d510c80a97a1224374b62d27625b083b",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/mystic/sorcerer/sorcerer-definition.ts": {
+    "mtime": 1796129742.253028,
+    "seen": 1796129859.7648659,
+    "ast_hash": "d6118963c5d6a881685db387e1ecbe68",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/mystic/sorcerer/sorcerer-mechanics.ts": {
+    "mtime": 1796128714.2149563,
+    "seen": 1796129859.764869,
+    "ast_hash": "5b0b94fceb67dc6396f40653d860a1e5",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/mystic/sorcerer/sorcerer-techniques.ts": {
+    "mtime": 1796129742.257054,
+    "seen": 1796129859.7648716,
+    "ast_hash": "a9197b51e59cccc8cdcaa65e0b8e4d58",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/mystic/summoner/summoner-definition.ts": {
+    "mtime": 1796128714.1163268,
+    "seen": 1796129859.7648745,
+    "ast_hash": "0d7fe839fa80b99489bc347a601a7abf",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/mystic/summoner/summoner-mechanics.ts": {
+    "mtime": 1796129680.5827892,
+    "seen": 1796129859.764877,
+    "ast_hash": "75c6d6af8f61a6fd6d69953695c7065c",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/mystic/summoner/summoner-techniques.ts": {
+    "mtime": 1796129680.5962281,
+    "seen": 1796129859.76488,
+    "ast_hash": "79810b7dff8f24e209e90ccf52e80c61",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/mystic/warlock/warlock-definition.ts": {
+    "mtime": 1796128714.1163268,
+    "seen": 1796129859.7648833,
+    "ast_hash": "3193a4099b7e6de2d7a86a243c82ff3f",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/mystic/warlock/warlock-mechanics.ts": {
+    "mtime": 1796129680.608722,
+    "seen": 1796129859.7648866,
+    "ast_hash": "44649fb170df4f94ca863dfb649cf89f",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/mystic/warlock/warlock-techniques.ts": {
+    "mtime": 1796129742.2682924,
+    "seen": 1796129859.764889,
+    "ast_hash": "8fc3c4981e16d34b96c1c21ac2ce21a6",
+    "semantic_hash": ""
+  },
+  "src/rules/conditions/condition-catalog.ts": {
+    "mtime": 1796129742.2822294,
+    "seen": 1796129859.7648923,
+    "ast_hash": "fcca6bedd89861c88f92306d4d6642f3",
+    "semantic_hash": ""
+  },
+  "src/rules/damage-and-weapons/combat-positioning.ts": {
+    "mtime": 1796129742.274327,
+    "seen": 1796129859.7648952,
+    "ast_hash": "f80d999a785ec89e36542cc9f9f09821",
+    "semantic_hash": ""
+  },
+  "src/rules/damage-and-weapons/weapon-mastery-and-mitigation.ts": {
+    "mtime": 1796129742.2882664,
+    "seen": 1796129859.7648988,
+    "ast_hash": "fbdec3ab3b7ce0fbda34f71754f7e2a8",
+    "semantic_hash": ""
+  },
+  "src/rules/dice/d20-resolution.ts": {
+    "mtime": 1796129742.3031244,
+    "seen": 1796129859.7649026,
+    "ast_hash": "5cfd45d87cc1ff21b051ea52a536b273",
+    "semantic_hash": ""
+  },
+  "src/rules/equipment-evolution/equipment-generator.ts": {
+    "mtime": 1796129742.2902796,
+    "seen": 1796129859.764906,
+    "ast_hash": "9472cfda24ea9aff87a6cab1c14ac7f1",
+    "semantic_hash": ""
+  },
+  "src/rules/inventory/carry-load-and-armor.ts": {
+    "mtime": 1796129137.2895017,
+    "seen": 1796129859.7649097,
+    "ast_hash": "ca4c362ca4a6278778cf7d588b99c5c3",
+    "semantic_hash": ""
+  },
+  "src/rules/inventory/catalog/armor-and-shield-templates.ts": {
+    "mtime": 1796129742.2902796,
+    "seen": 1796129859.7649133,
+    "ast_hash": "a02dfbe75cd69b994707c9414c534c82",
+    "semantic_hash": ""
+  },
+  "src/rules/inventory/catalog/chassis-builders.ts": {
+    "mtime": 1796129137.2927284,
+    "seen": 1796129859.7649162,
+    "ast_hash": "3fcf6fce333b805a297c6c80896e9cfa",
+    "semantic_hash": ""
+  },
+  "src/rules/inventory/catalog/weapon-and-focus-templates.ts": {
+    "mtime": 1796150401.2922719,
+    "seen": 1796177899.8163736,
+    "ast_hash": "b611aa1e925e74f7025d0c6abdc7d59c",
+    "semantic_hash": ""
+  },
+  "src/rules/inventory/catalog/wearables-and-consumables-templates.ts": {
+    "mtime": 1796129137.3055165,
+    "seen": 1796129859.7649229,
+    "ast_hash": "d982030f2a5036fa5b57a70c2ecb27db",
+    "semantic_hash": ""
+  },
+  "src/rules/inventory/equipment-slots.ts": {
+    "mtime": 1796177548.3079498,
+    "seen": 1796177899.8163767,
+    "ast_hash": "d52c5f84e7fb6436262cbdd532f752d4",
+    "semantic_hash": ""
+  },
+  "src/rules/inventory/item-catalog.ts": {
+    "mtime": 1796129137.30955,
+    "seen": 1796129859.7649295,
+    "ast_hash": "3bcf2c945d01872dc1ce097190541aa3",
+    "semantic_hash": ""
+  },
+  "src/rules/progression/level-and-feats.ts": {
+    "mtime": 1796129742.3156369,
+    "seen": 1796129859.7649322,
+    "ast_hash": "4e7c69ae112f2f69fdf1a5b8ad01db9d",
+    "semantic_hash": ""
+  },
+  "src/rules/rules-registry.ts": {
+    "mtime": 1796129137.4247258,
+    "seen": 1796129859.7649355,
+    "ast_hash": "8109f80d3b4f49305704bd7ccc5b3480",
+    "semantic_hash": ""
+  },
+  "src/rules/spells/catalog/cantrips-rank-0.ts": {
+    "mtime": 1796150458.1999872,
+    "seen": 1796177899.816383,
+    "ast_hash": "d90e1ae0783799a822a09fbfe83ae208",
+    "semantic_hash": ""
+  },
+  "src/rules/spells/catalog/class-signature-spells.ts": {
+    "mtime": 1796150462.8712995,
+    "seen": 1796177899.8163848,
+    "ast_hash": "5d422a4fab3e8729b9c5fa52974ec7a7",
+    "semantic_hash": ""
+  },
+  "src/rules/spells/catalog/spell-variants.ts": {
+    "mtime": 1796129137.3409653,
+    "seen": 1796129859.7649465,
+    "ast_hash": "0b340b32cf954fc4c9e43985daa4d444",
+    "semantic_hash": ""
+  },
+  "src/rules/spells/catalog/spells-rank-1.ts": {
+    "mtime": 1796129742.3090878,
+    "seen": 1796129859.7649493,
+    "ast_hash": "f1eac1c72fa5983b453b05e22eeac5cd",
+    "semantic_hash": ""
+  },
+  "src/rules/spells/catalog/spells-rank-2.ts": {
+    "mtime": 1796150460.716063,
+    "seen": 1796177899.8163896,
+    "ast_hash": "31c91ab2a940fcee4c9bc7137fd6b800",
+    "semantic_hash": ""
+  },
+  "src/rules/spells/catalog/spells-rank-3.ts": {
+    "mtime": 1796129742.31966,
+    "seen": 1796129859.7649565,
+    "ast_hash": "55ab978364b5415a6f38504a204799c9",
+    "semantic_hash": ""
+  },
+  "src/rules/spells/catalog/spells-rank-4.ts": {
+    "mtime": 1796129742.311607,
+    "seen": 1796129859.7649596,
+    "ast_hash": "deda949d8a7400c9866260d63bdad866",
+    "semantic_hash": ""
+  },
+  "src/rules/spells/catalog/spells-rank-5.ts": {
+    "mtime": 1796129742.3156369,
+    "seen": 1796129859.7649627,
+    "ast_hash": "86214dfd30cc61a6ec53958dd68aa9fe",
+    "semantic_hash": ""
+  },
+  "src/rules/spells/mage-external-study.ts": {
+    "mtime": 1796129742.350421,
+    "seen": 1796129859.7649658,
+    "ast_hash": "df3f353693c1dd7fc392686a6b67c5d8",
+    "semantic_hash": ""
+  },
+  "src/rules/spells/spell-casting-resources.ts": {
+    "mtime": 1796129742.3483677,
+    "seen": 1796129859.7649686,
+    "ast_hash": "47064945e0ca06e9bc4b5602b4a1ae79",
+    "semantic_hash": ""
+  },
+  "src/rules/spells/spell-casting-validation.ts": {
+    "mtime": 1796129742.3236861,
+    "seen": 1796129859.7649722,
+    "ast_hash": "77881c3591a50b6f80e52996b5b21dc7",
+    "semantic_hash": ""
+  },
+  "src/rules/spells/spell-casting.ts": {
+    "mtime": 1796129742.3483677,
+    "seen": 1796129859.7649748,
+    "ast_hash": "46718fae731a9e99a53c88d4ec57058b",
+    "semantic_hash": ""
+  },
+  "src/rules/spells/spell-catalog.ts": {
+    "mtime": 1796129137.350481,
+    "seen": 1796129859.7649996,
+    "ast_hash": "30150c62e7af2b99a99c38da7634db99",
+    "semantic_hash": ""
+  },
+  "src/rules/spells/spell-learning.ts": {
+    "mtime": 1796150464.9991803,
+    "seen": 1796177899.8164048,
+    "ast_hash": "0b607d30927382c5d5ef633574b7afd6",
+    "semantic_hash": ""
+  },
+  "src/rules/spells/spell-types.ts": {
+    "mtime": 1796129137.313233,
+    "seen": 1796129859.7650065,
+    "ast_hash": "ae56b4aa5aa2a9f95bf2567e987b6df1",
+    "semantic_hash": ""
+  },
+  "src/rules/spells/summon-entity-profiles.ts": {
+    "mtime": 1796129137.3451622,
+    "seen": 1796129859.7650094,
+    "ast_hash": "f0d7cd00b6ab3c984d9e0a07d98a8375",
+    "semantic_hash": ""
+  },
+  "src/systems/systems-boundary.ts": {
+    "mtime": 1796127999.207209,
+    "seen": 1796129859.7650125,
+    "ast_hash": "98be8d593617d44e55e47d27ef686d2e",
+    "semantic_hash": ""
+  },
+  ".agents/rules/code-organization-and-naming.md": {
+    "mtime": 1796129375.0404391,
+    "seen": 1796129859.7650917,
+    "ast_hash": "f45c2665c7eeb324bf5fef2cd26f42c2",
+    "semantic_hash": ""
+  },
+  "src/rules/classes/hybrid/ranger/ranger-beast-companion.ts": {
+    "mtime": 1796150724.2486777,
+    "seen": 1796177899.8162746,
+    "ast_hash": "efe17796be43a704805eb895669e2a0c",
+    "semantic_hash": ""
   }
 }

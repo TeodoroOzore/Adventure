@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { RngCursor, createRngState } from '../src/core/index.js';
-import { formatD20CheckBreakdown } from '../src/i18n/index.js';
+import { RngCursor, createRngState } from '../src/core/rng/seeded-rng.js';
+import { formatD20CheckBreakdown } from '../src/i18n/system-formatters.js';
 import {
   calculateAbilityModifier,
   evaluateD20Outcome,
   resolveRollMode,
   rollD20Check,
   rollDicePool,
-} from '../src/rules/index.js';
+} from '../src/rules/dice/d20-resolution.js';
 
 describe('Open SRD-Inspired d20 and Polyhedral Dice Engine', () => {
   it('enforces universal natural 20 CRITICAL_SUCCESS and natural 1 CRITICAL_FAILURE across all checks', () => {
