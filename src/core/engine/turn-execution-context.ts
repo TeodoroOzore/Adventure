@@ -1,4 +1,5 @@
 import type { ActorState } from '../contracts/actor-state.js';
+import type { CombatEncounterState } from '../contracts/combat-encounter.js';
 import {
   type ResourceAdjustmentResult,
   type ResourcePool,
@@ -74,6 +75,7 @@ export function createInitialGameState(input: CreateInitialGameStateInput): Game
     turnNumber: 0,
     clock,
     combatRound: null,
+    combatEncounter: null,
     rngStreams,
     resources,
     protagonistId,
@@ -97,6 +99,7 @@ export class TurnExecutionContext {
   private readonly emittedEvents: GameEvent[] = [];
   private draftClock: WorldClockState;
   private draftCombatRound: number | null;
+  private draftCombatEncounter: CombatEncounterState | null;
   private readonly nextTurnNumber: number;
   private readonly timeHooks: readonly TimeAdvanceHook[];
 
@@ -105,6 +108,7 @@ export class TurnExecutionContext {
     this.baseRngStreams = baseState.rngStreams;
     this.draftClock = { ...baseState.clock };
     this.draftCombatRound = baseState.combatRound;
+    this.draftCombatEncounter = baseState.combatEncounter;
     this.nextTurnNumber = baseState.turnNumber + 1;
     this.draftProtagonistId = baseState.protagonistId;
     this.draftCompanionIds = [...baseState.partyCompanionIds];
@@ -150,6 +154,14 @@ export class TurnExecutionContext {
 
   public getCombatRound(): number | null {
     return this.draftCombatRound;
+  }
+
+  public getCombatEncounter(): CombatEncounterState | null {
+    return this.draftCombatEncounter;
+  }
+
+  public setCombatEncounter(encounter: CombatEncounterState | null): void {
+    this.draftCombatEncounter = encounter;
   }
 
   public getProtagonistId(): string | null {
@@ -374,6 +386,7 @@ export class TurnExecutionContext {
       turnNumber: this.nextTurnNumber,
       clock: this.draftClock,
       combatRound: this.draftCombatRound,
+      combatEncounter: this.draftCombatEncounter,
       rngStreams: nextRngStreams,
       resources: nextResources,
       protagonistId: this.draftProtagonistId,

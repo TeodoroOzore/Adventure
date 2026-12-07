@@ -174,6 +174,7 @@ export const SPELLS_RANK_1_SEEDS: readonly CompactSpellSeed[] = [
     mode: 'SPELL_ATTACK',
     dmg: 'RADIANT',
     dice: [4, 6],
+    inflicts: 'BLINDED',
   },
   {
     id: 'INFLICT_DECAY',

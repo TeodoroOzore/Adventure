@@ -60,6 +60,30 @@ export function advanceActorConditionsOnTimeHook(
       }
 
       if (cond.remainingSeconds !== null) {
+        // Out-of-combat residual damage for BLEEDING / BURNED / POISONED, strictly floored at 1 HP
+        const isOutOfCombatDot =
+          ctx.getCombatRound() === null &&
+          (cond.conditionId === 'BLEEDING' ||
+            cond.conditionId === 'BURNED' ||
+            cond.conditionId === 'POISONED');
+        if (isOutOfCombatDot && actor.vitality.hpCurrent > 1) {
+          const activeElapsed = Math.min(deltaSeconds, cond.remainingSeconds);
+          const ticks = Math.floor(activeElapsed / TIME_SECONDS.COMBAT_ROUND);
+          if (ticks > 0) {
+            const nonLethalDmg = Math.min(ticks, actor.vitality.hpCurrent - 1);
+            if (nonLethalDmg > 0) {
+              actor = {
+                ...actor,
+                vitality: {
+                  ...actor.vitality,
+                  hpCurrent: Math.max(1, actor.vitality.hpCurrent - nonLethalDmg),
+                },
+              };
+              mutated = true;
+            }
+          }
+        }
+
         const left = cond.remainingSeconds - deltaSeconds;
         if (left <= 0) {
           mutated = true;

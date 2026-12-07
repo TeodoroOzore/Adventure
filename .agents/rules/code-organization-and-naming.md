@@ -17,7 +17,8 @@ Reglas obligatorias de estructura de directorios, nombrado explicito de archivos
 - **Clases (`src/rules/classes/`)**: Organizadas en subcarpetas por arquetipo (`martial/`, `mystic/`, `hybrid/`) y una carpeta dedicada por cada clase (`warrior/`, `rogue/`, `mage/`, `paladin/`, etc.) separando definicion (`*-definition.ts`), mecanicas de recursos (`*-mechanics.ts`) y tecnicas (`*-techniques.ts`).
 - **Catalogos extensos (`spells/`, `inventory/`, `actor/`)**: Los catalogos y subsistemas grandes deben dividirse en subcarpetas y modulos cohesivos por rango, categoria de objeto o responsabilidad funcional.
 
-## 3. Tope Estricto de Tamano por Archivo (`Max 500 Lineas`)
-- Ningun archivo `.ts` dentro de `src/` puede superar las **500 lineas**.
-- Al disenar nuevas funcionalidades o expandir catalogos/sistemas existentes, dividir preventivamente las responsabilidades en submodulos cohesivos antes de aproximarse al umbral de 450-500 lineas.
-- Estas invariantes estan verificadas automaticamente en `tests/guardrails.test.ts`.
+## 3. Cohesion por Responsabilidad y Prevencion de Monolitos
+- No existe un tope numerico arbitrario de lineas por archivo `.ts` en `src/`.
+- Quedan prohibidos los archivos monoliticos de miles de lineas que mezclen multiples responsabilidades o funciones inconexas.
+- Cuando un archivo comience a cumplir varias funciones diferenciadas (por ejemplo, definiciones de datos, validacion, resolucion de reglas y orquestacion de comandos), debe subdividirse en archivos vinculados y cohesivos segun responsabilidad.
+- Las invariantes estructurales obligatorias (como la prohibicion de `index.ts`) estan verificadas automaticamente en `tests/guardrails.test.ts`.

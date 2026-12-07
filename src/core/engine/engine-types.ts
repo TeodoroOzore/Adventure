@@ -1,4 +1,9 @@
 import type { ActorState, ConditionCategory, LifeState } from '../contracts/actor-state.js';
+import type {
+  CombatEncounterState,
+  CombatReactionOptionId,
+  CombatReactionTrigger,
+} from '../contracts/combat-encounter.js';
 import type { CheckCategory, D20CheckResult, DicePoolResult } from '../contracts/dice-contracts.js';
 import type { CreateResourcePoolInput, ResourcePool } from '../resources/resource-pool.js';
 import type { RngState } from '../rng/seeded-rng.js';
@@ -18,6 +23,7 @@ export interface GameState {
   readonly turnNumber: number;
   readonly clock: WorldClockState;
   readonly combatRound: number | null;
+  readonly combatEncounter: CombatEncounterState | null;
   readonly rngStreams: Readonly<Record<string, RngState>>;
   readonly resources: Readonly<Record<string, ResourcePool>>;
   readonly protagonistId: string | null;
@@ -39,6 +45,8 @@ export type CommandRejectionCode =
   | 'RESOURCE_NOT_FOUND'
   | 'INSUFFICIENT_RESOURCE'
   | 'COMBAT_STATE_CONFLICT'
+  | 'COMBAT_REACTION_PENDING'
+  | 'ACTION_ECONOMY_EXHAUSTED'
   | 'ACTOR_NOT_FOUND'
   | 'ACTOR_ALREADY_EXISTS'
   | 'PROTAGONIST_ALREADY_CREATED'
@@ -140,6 +148,28 @@ export interface ActorDiedPermanentlyEvent {
   readonly causeOfDeathKey: string;
 }
 
+export interface CombatActionResolvedEvent {
+  readonly type: 'COMBAT_ACTION_RESOLVED';
+  readonly encounterId: string;
+  readonly roundNumber: number;
+  readonly actorId: string;
+  readonly targetActorId: string | null;
+  readonly actionKind: string;
+  readonly detailKey: string;
+  readonly damageDealt: number;
+  readonly healingDone: number;
+}
+
+export interface CombatReactionPromptedEvent {
+  readonly type: 'COMBAT_REACTION_PROMPTED';
+  readonly encounterId: string;
+  readonly windowId: string;
+  readonly reactorActorId: string;
+  readonly triggerSourceActorId: string;
+  readonly triggerKind: CombatReactionTrigger;
+  readonly optionIds: readonly CombatReactionOptionId[];
+}
+
 export interface CommandRejectedEvent {
   readonly type: 'COMMAND_REJECTED';
   readonly commandType: string;
@@ -157,6 +187,8 @@ export type GameEvent =
   | ActorVitalityChangedEvent
   | ActorConditionChangedEvent
   | ActorDiedPermanentlyEvent
+  | CombatActionResolvedEvent
+  | CombatReactionPromptedEvent
   | CommandRejectedEvent;
 
 export interface GameCommand<

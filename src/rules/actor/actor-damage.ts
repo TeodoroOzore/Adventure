@@ -4,7 +4,7 @@ import type { D20CheckResult } from '../../core/contracts/dice-contracts.js';
 import type { RngCursor } from '../../core/rng/seeded-rng.js';
 import { TIME_SECONDS } from '../../core/time/world-clock.js';
 import { getRaceDefinition } from '../ancestries/ancestry-registry.js';
-import { SHAMAN_TOTEM_CATALOG } from '../classes/hybrid/shaman/shaman-mechanics.js';
+import { SHAMAN_TOTEM_CATALOG } from '../classes/hybrid/shaman/shaman-totems.js';
 import { getDruidWildShapeFormSpec } from '../classes/mystic/druid/druid-wild-shapes.js';
 import { createAppliedCondition } from '../conditions/condition-catalog.js';
 import { resolveDamageMitigation } from '../damage-and-weapons/weapon-mastery-and-mitigation.js';

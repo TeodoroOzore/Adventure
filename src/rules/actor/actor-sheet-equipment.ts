@@ -9,7 +9,7 @@ import {
 } from '../../core/contracts/combat-and-items.js';
 import type { RaceDefinition } from '../ancestries/ancestry-types.js';
 import type { ClassDefinition, ClassProgressionSnapshot } from '../classes/class-registry.js';
-import { SHAMAN_TOTEM_CATALOG } from '../classes/hybrid/shaman/shaman-mechanics.js';
+import { SHAMAN_TOTEM_CATALOG } from '../classes/hybrid/shaman/shaman-totems.js';
 import type { DruidWildShapeFormSpec } from '../classes/mystic/druid/druid-wild-shapes.js';
 import { isItemEnchantmentActive } from '../inventory/equipment-slots.js';
 import {

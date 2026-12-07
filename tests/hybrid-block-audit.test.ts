@@ -587,7 +587,7 @@ describe('Hybrid Block Exhaustive Audit (Paladin, Ranger, Shaman, Bard — Lv 1.
     const checkEvt = checkStep.events.find((e) => e.type === 'DICE_CHECK_ROLLED');
     expect(
       checkEvt?.type === 'DICE_CHECK_ROLLED' &&
-      checkEvt.result.modifiers.some((m) => m.sourceKey === 'bard.inspiration'),
+        checkEvt.result.modifiers.some((m) => m.sourceKey === 'bard.inspiration'),
     ).toBe(true);
 
     // Lv 14 Master Flourish allows 1 free 1d6 Blade Flourish per turn at 0 Vigor & 0 Mana!

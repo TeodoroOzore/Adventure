@@ -71,6 +71,7 @@ export const SPELLS_RANK_2_SEEDS: readonly CompactSpellSeed[] = [
     mode: 'SPELL_ATTACK',
     dmg: 'ACID',
     dice: [4, 4],
+    inflicts: 'CORRODED',
   },
   {
     id: 'ARCANE_MATRIX_RECALL',
@@ -276,6 +277,7 @@ export const SPELLS_RANK_2_SEEDS: readonly CompactSpellSeed[] = [
     dmg: 'RADIANT',
     dice: [2, 10],
     conc: true,
+    inflicts: 'BLINDED',
   },
   {
     id: 'SEARING_METAL',

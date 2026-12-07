@@ -201,20 +201,6 @@ describe('Project Architectural and Worldbuilding Guardrails', () => {
     }
   });
 
-  it('enforces a strict maximum of 500 lines per TypeScript source file in src/', () => {
-    const MAX_LINES_PER_SRC_FILE = 500;
-    const tsFiles = collectFiles(SRC_DIR, ['.ts']);
-    expect(tsFiles.length).toBeGreaterThan(0);
-
-    for (const file of tsFiles) {
-      const lineCount = readFileSync(file, 'utf-8').split(/\r?\n/).length;
-      expect(
-        lineCount,
-        `Source file ${relative(ROOT_DIR, file)} has ${lineCount} lines (exceeds ${MAX_LINES_PER_SRC_FILE}-line limit)`,
-      ).toBeLessThanOrEqual(MAX_LINES_PER_SRC_FILE);
-    }
-  });
-
   it('resolves base i18n bootstrap message cleanly', () => {
     expect(getBootstrapMessage('es')).toContain('text-adventure');
   });

@@ -99,6 +99,7 @@ export const SPELLS_RANK_5_SEEDS: readonly CompactSpellSeed[] = [
     save: 'DEX',
     dmg: 'RADIANT',
     dice: [10, 8],
+    inflicts: 'BLINDED',
   },
   {
     id: 'SUPREME_CONVALESCENCE',

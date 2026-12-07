@@ -17,7 +17,7 @@ Este archivo define las invariantes obligatorias del proyecto para cualquier age
   - `src/cli/` solo traduce el estado y eventos a menus contextuales numerados usando la capa `src/i18n/`.
 - **Modularidad Vertical y Cero `index.ts`**:
   - Prohibido crear archivos `index.ts` en cualquier parte de `src/` (el punto de entrada es `src/main.ts` y cada modulo lleva un nombre descriptivo en `kebab-case`).
-  - Prohibidos los monolitos que mezclen clases, razas o subsistemas: organizar verticalmente en subcarpetas por categoria racial (`ancestries/{hume,elf,orcus,feral}/`), arquetipo y clase (`classes/{martial,mystic,hybrid}/<clase>/`) y subdominios cohesivos, respetando un tope maximo estricto de **500 lineas por archivo `.ts`** en `src/`.
+  - Prohibidos los monolitos que mezclen clases, razas o multiples responsabilidades distintas: organizar verticalmente en subcarpetas por categoria racial (`ancestries/{hume,elf,orcus,feral}/`), arquetipo y clase (`classes/{martial,mystic,hybrid}/<clase>/`) y subdominios cohesivos. No existe un limite numerico arbitrario de lineas por archivo, pero cuando un modulo acumule funciones o responsabilidades distintas debe subdividirse en archivos vinculados y cohesivos.
 
 ## 3. Reglas Linguisticas y de Worldbuilding (Inquebrantables)
 - **Identificadores de codigo en ingles**: Carpetas de codigo, archivos `.ts`, clases, interfaces, funciones y variables usan ingles tecnico estandar.

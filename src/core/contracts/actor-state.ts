@@ -48,6 +48,7 @@ export interface AppliedCondition {
   readonly elapsedDiseaseSeconds: number;
   readonly consecutiveSaves: number;
   readonly sourceKey: string;
+  readonly saveDc?: number;
 }
 
 export interface DeathSaveCounters {

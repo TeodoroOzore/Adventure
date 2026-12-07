@@ -105,7 +105,7 @@ export const CONDITION_CATALOG: Readonly<Record<string, ConditionDefinition>> = 
     id: 'POISONED',
     category: 'PHYSICAL',
     maxSeverity: 3,
-    defaultDurationSeconds: TIME_SECONDS.HOUR,
+    defaultDurationSeconds: 5 * TIME_SECONDS.COMBAT_ROUND,
     abilityModifiersPerSeverity: { CON: -1 },
     acModifierPerSeverity: 0,
     maxHpModifierPerSeverity: 0,
@@ -120,7 +120,7 @@ export const CONDITION_CATALOG: Readonly<Record<string, ConditionDefinition>> = 
     id: 'BLEEDING',
     category: 'PHYSICAL',
     maxSeverity: 3,
-    defaultDurationSeconds: 10 * TIME_SECONDS.MINUTE,
+    defaultDurationSeconds: 4 * TIME_SECONDS.COMBAT_ROUND,
     abilityModifiersPerSeverity: {},
     acModifierPerSeverity: 0,
     maxHpModifierPerSeverity: 0,
@@ -180,7 +180,7 @@ export const CONDITION_CATALOG: Readonly<Record<string, ConditionDefinition>> = 
     id: 'BURNED',
     category: 'PHYSICAL',
     maxSeverity: 3,
-    defaultDurationSeconds: 5 * TIME_SECONDS.MINUTE,
+    defaultDurationSeconds: 3 * TIME_SECONDS.COMBAT_ROUND,
     abilityModifiersPerSeverity: { CON: -1, DEX: -1 },
     acModifierPerSeverity: 0,
     maxHpModifierPerSeverity: -2,
@@ -205,6 +205,36 @@ export const CONDITION_CATALOG: Readonly<Record<string, ConditionDefinition>> = 
     disadvantageOnAttacks: true,
     disadvantageOnSaves: false,
     blockedActionTags: ['REACTIONS', 'RITUAL_FOCUS', 'FINE_MANIPULATION'],
+  },
+  BLINDED: {
+    id: 'BLINDED',
+    category: 'PHYSICAL',
+    maxSeverity: 1,
+    defaultDurationSeconds: 2 * TIME_SECONDS.COMBAT_ROUND,
+    abilityModifiersPerSeverity: {},
+    acModifierPerSeverity: -2,
+    maxHpModifierPerSeverity: 0,
+    carryCapacityModifierPerSeverity: 0,
+    checkDcPenaltyPerSeverity: 2,
+    disadvantageOnChecks: true,
+    disadvantageOnAttacks: true,
+    disadvantageOnSaves: false,
+    blockedActionTags: ['RANGED_FAR_TARGETING', 'SIGHT_DEPENDENT'],
+  },
+  CORRODED: {
+    id: 'CORRODED',
+    category: 'PHYSICAL',
+    maxSeverity: 2,
+    defaultDurationSeconds: 3 * TIME_SECONDS.COMBAT_ROUND,
+    abilityModifiersPerSeverity: {},
+    acModifierPerSeverity: -2,
+    maxHpModifierPerSeverity: 0,
+    carryCapacityModifierPerSeverity: 0,
+    checkDcPenaltyPerSeverity: 1,
+    disadvantageOnChecks: false,
+    disadvantageOnAttacks: false,
+    disadvantageOnSaves: false,
+    blockedActionTags: [],
   },
 
   // Mental states
@@ -308,6 +338,7 @@ export interface CreateAppliedConditionInput {
   readonly severity?: number;
   readonly durationSeconds?: number | null;
   readonly sourceKey: string;
+  readonly saveDc?: number;
 }
 
 export function createAppliedCondition(input: CreateAppliedConditionInput): AppliedCondition {
@@ -340,5 +371,6 @@ export function createAppliedCondition(input: CreateAppliedConditionInput): Appl
     elapsedDiseaseSeconds: 0,
     consecutiveSaves: 0,
     sourceKey: input.sourceKey,
+    ...(input.saveDc !== undefined ? { saveDc: input.saveDc } : {}),
   };
 }
