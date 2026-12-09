@@ -10,7 +10,7 @@ import { removeConditionById } from '../../rules/actor/actor-types.js';
 import { healActor } from '../../rules/actor/actor-vitality-and-saves.js';
 import { clampPoolToAvailable } from '../../rules/classes/dual-resource-pools.js';
 import { rollDicePool } from '../../rules/dice/d20-resolution.js';
-import type { CombatActionOutcome } from './combat-action-resolvers.js';
+import type { CombatActionOutcome } from './combat-action-types.js';
 import { isActorIncapacitated, updateParticipantInEncounter } from './combat-state.js';
 
 export function getCombatConsumableActionCategory(

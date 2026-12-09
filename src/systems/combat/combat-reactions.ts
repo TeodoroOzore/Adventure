@@ -15,12 +15,14 @@ import { executeHybridTechnique } from '../../rules/classes/hybrid/hybrid-techni
 import { executeMartialTechnique } from '../../rules/classes/martial/martial-technique-runner.js';
 import { rollD20Check } from '../../rules/dice/d20-resolution.js';
 import { resolveActorSpellCast } from '../../rules/spells/spell-casting.js';
+import { isActorIncapacitated } from './combat-state.js';
+import { resolveSingleWeaponStrike } from './combat-weapon-resolver.js';
 
 export function buildVoluntaryReactionOptions(
   reactor: ActorState,
   triggerKind: CombatReactionTrigger,
 ): readonly CombatReactionOption[] {
-  if (reactor.vitality.lifeState !== 'ALIVE') {
+  if (isActorIncapacitated(reactor)) {
     return [];
   }
   // Conditions such as ELECTROCUTED block reactions via blockedActionTags
@@ -98,6 +100,23 @@ export function buildVoluntaryReactionOptions(
         resourceCostSummary: 'd20 INTERPOSE',
       });
     }
+  } else if (triggerKind === 'INCOMING_SPELL') {
+    if (
+      reactor.classId === 'SUMMONER' &&
+      reactor.activeClassStates.activeSummons.some((s) => s.hpCurrent > 0)
+    ) {
+      options.push({
+        optionId: 'SUMMONER_LIVING_SHIELD',
+        labelKey: 'combat.reaction.summoner_living_shield',
+        resourceCostSummary: 'd20 INTERPOSE',
+      });
+    }
+  } else if (triggerKind === 'ENEMY_LEAVING_MELEE') {
+    options.push({
+      optionId: 'OPPORTUNITY_ATTACK',
+      labelKey: 'combat.reaction.opportunity_attack',
+      resourceCostSummary: '1 REACTION',
+    });
   }
 
   if (options.length === 0) {
@@ -290,6 +309,24 @@ export function resolveVoluntaryReactionChoice(
     } else {
       detailKey = 'combat.reaction.summoner_living_shield_failed';
     }
+  } else if (chosenOptionId === 'OPPORTUNITY_ATTACK') {
+    reactionConsumed = true;
+    const mainWeapon =
+      workingReactor.equipment.mainHand !== null
+        ? workingReactor.inventory.find((i) => i.instanceId === workingReactor.equipment.mainHand)
+        : undefined;
+    const strikeRes = resolveSingleWeaponStrike(rng, workingReactor, workingAttacker, mainWeapon, {
+      causeKey: `combat.opportunity:${workingReactor.id}`,
+      sourceKey: 'combat.opportunity_attack',
+      currentClockSeconds,
+      addAbilityModToDamage: true,
+    });
+    workingAttacker = strikeRes.target;
+    counterDamageDealt = strikeRes.damageDealt;
+    checkResults.push(...strikeRes.checkResults);
+    detailKey = strikeRes.hit
+      ? 'combat.reaction.opportunity_attack_hit'
+      : 'combat.reaction.opportunity_attack_miss';
   }
 
   let finalDamageTaken = 0;

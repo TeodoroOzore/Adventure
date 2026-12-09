@@ -1,0 +1,163 @@
+{
+  "prompts": {
+    "selectOption": "Elige una opción numerada",
+    "invalidOption": "Opción inválida. Ingresa un número de la lista.",
+    "enterCharacterName": "Nombre de tu aventurero",
+    "enterSeed": "Semilla del mundo (deja vacío para generar una nueva)",
+    "enterValueRange": "Ingresa un valor entre {min} y {max}",
+    "emptyNameError": "El nombre no puede estar vacío."
+  },
+  "mainMenu": {
+    "title": "MENÚ PRINCIPAL",
+    "newGame": "Nueva partida",
+    "loadGame": "Continuar partida (Ironman)",
+    "cemetery": "Cementerio de Caídos",
+    "exit": "Salir",
+    "noActiveSaves": "No hay partidas activas guardadas.",
+    "noFallenHeroes": "El Cementerio de Caídos aún no registra ningún aventurero.",
+    "chooseSave": "Selecciona una partida activa",
+    "back": "Volver",
+    "farewell": "Sesión cerrada. El mundo aguarda tu regreso."
+  },
+  "creation": {
+    "title": "CREACIÓN DE AVENTURERO",
+    "seedAssigned": "Semilla activa: \"{seed}\"",
+    "chooseSituationMode": "Enfoque inicial del mundo",
+    "situationAuto": "Automático según la semilla",
+    "situationChoose": "Elegir enfoque inicial manualmente",
+    "chooseSituation": "Selecciona el enfoque inicial del punto de partida",
+    "chooseRaceCategory": "Categoría racial",
+    "chooseRace": "Selecciona tu raza",
+    "chooseRacialAttr1": "Elige el primer atributo para tu bonificador racial (+1)",
+    "chooseRacialAttr2": "Elige el segundo atributo distinto para tu bonificador racial (+1)",
+    "chooseClassArchetype": "Arquetipo de clase",
+    "archetypes": {
+      "MARTIAL": "Marcial",
+      "MYSTIC": "Místico",
+      "HYBRID": "Híbrido"
+    },
+    "chooseClass": "Selecciona tu clase",
+    "chooseSubclass": "Selecciona tu senda o pacto inicial",
+    "chooseAttributeMethod": "Método de generación de atributos",
+    "methods": {
+      "STANDARD_ARRAY": "Arreglo Estándar (15, 14, 13, 12, 10, 8)",
+      "POINT_BUY": "Compra de Puntos (27 puntos, rango 8 a 15)",
+      "ROLLED_4D6_DROP_LOWEST": "Tirada 4d6 descartando el menor (determinista por semilla)"
+    },
+    "assignValueFor": "Elige el valor a asignar a {ability}",
+    "pointBuyStatus": "Puntos restantes: {remaining} / {budget}",
+    "pointBuyPrompt": "Puntaje para {ability} (8-15, costo actual restante: {remaining})",
+    "pointBuyInvalid": "Puntaje inválido o excede tus puntos disponibles.",
+    "pointBuyUnspent": "Debes asignar los 27 puntos exactos. Faltan {remaining} puntos; reiniciando asignación.",
+    "rolledPoolTitle": "Resultados de 4d6 descartando el menor:",
+    "rolledPoolLine": "Tirada {index}: dados [{dice}] -> descarta {dropped} = {total}",
+    "createdSummary": "Aventurero creado: {name} ({race} - {class}, Nivel {level})."
+  },
+  "session": {
+    "title": "MENÚ DE AVENTURA",
+    "headerLine1": "{name} | {race} {class} (Nvl {level}) | Estado: {lifeState}",
+    "headerLine2": "PG: {hp}/{hpMax} | CA: {ac} | {primaryLabel}: {primaryCur}/{primaryMax} | {secondaryLabel}: {secondaryCur}/{secondaryMax}",
+    "headerLine3": "Fecha y Hora: {calendar} | Turno: {turn}",
+    "viewSheet": "Ver ficha completa del aventurero",
+    "viewWorld": "Ver mundo de la semilla, locación y rumores",
+    "classActions": "Acciones de clase",
+    "inventory": "Gestionar inventario y equipo",
+    "rest": "Descansar (Corto / Largo)",
+    "combatTest": "Iniciar encuentro de combate táctico de prueba",
+    "saveAndExit": "Guardar partida (Ironman) y volver al menú principal",
+    "savedNotice": "Partida Ironman guardada de forma segura.",
+    "heroFallenNotice": "Tu aventurero ha caído de forma definitiva y fue trasladado al Cementerio de Caídos."
+  },
+  "sheet": {
+    "title": "FICHA DEL AVENTURERO",
+    "attributesHeader": "Atributos (base / efectivo / mod):",
+    "conditionsHeader": "Estados activos: {list}",
+    "conditionsNone": "Ninguno",
+    "spellsHeader": "Conjuros conocidos: {list}",
+    "spellsNone": "Ninguno",
+    "masteriesHeader": "Maestrías de armas: {list}",
+    "masteriesNone": "Ninguna"
+  },
+  "world": {
+    "title": "PANORAMA DEL MUNDO DE LA SEMILLA",
+    "startingPoint": "Punto de inicio: {location} en {biome} (Enfoque inicial: {situation})",
+    "concurrentHeader": "Frentes y enfoques activos en simultáneo en otras regiones:",
+    "regionLine": "Región {index}: {situation} y {secondary} — enclave principal: {location} ({biome})",
+    "sampleContract": "Contrato en tablón: {title}",
+    "sampleRumor": "Rumor local: {rumor}",
+    "navigationNote": "Nota: El desplazamiento libre entre nodos del grafo geográfico se activará en el Core Loop de Fase 4."
+  },
+  "inventory": {
+    "title": "INVENTARIO Y EQUIPO",
+    "empty": "No llevas objetos en tu inventario.",
+    "equipItem": "Equipar objeto",
+    "attuneItem": "Sintonizar objeto mágico (1 hora)",
+    "chooseItem": "Selecciona un objeto",
+    "chooseSlot": "Selecciona la ranura de equipo",
+    "itemLine": "{name} [x{qty}] ({category}){equipped}"
+  },
+  "rest": {
+    "title": "DESCANSO",
+    "shortRest": "Descanso corto (1 hora)",
+    "longRest": "Descanso largo (8 horas)",
+    "trance": "Trance élfico (4 horas)"
+  },
+  "classActions": {
+    "title": "ACCIONES DE CLASE",
+    "chooseAction": "Elige una acción propia de tu clase",
+    "noScrollAvailable": "No tienes conjuros externos desbloqueados para estudiar todavía.",
+    "WARRIOR_SHARPEN": "Revisar equipo y estudiar terreno táctico (30 min, Percepción)",
+    "ROGUE_POISON": "Preparar venenos y revisar contactos clandestinos (1 hora, Juego de Manos)",
+    "MONK_MEDITATE": "Meditar para alinear flujo de Ki (30 min, Perspicacia)",
+    "BARBARIAN_HUNT": "Rastrear presas y templar instinto salvaje (1 hora, Supervivencia)",
+    "MAGE_ARCANA": "Investigar anomalías arcanas en el entorno (1 hora, Conocimiento Arcano)",
+    "MAGE_STUDY": "Estudiar conjuro externo en el grimorio (2 horas)",
+    "PRIEST_PRAYER": "Elevar plegaria de guía y preparar ungüentos (1 hora, Medicina)",
+    "SORCERER_CHANNEL": "Armonizar linaje elemental interior (30 min, Conocimiento Arcano)",
+    "WARLOCK_COMMUNE": "Consultar presagios con tu patrón (1 hora, Perspicacia)",
+    "SUMMONER_BOND": "Reforzar vínculo con tu entidad convocada (1 hora, Conocimiento Arcano)",
+    "DRUID_COMMUNE": "Comulgar con el entorno natural y recolectar hierbas (1 hora, Naturaleza)",
+    "PALADIN_VIGIL": "Vigilia de juramento y consagración de armas (1 hora, Religión)",
+    "RANGER_COMPANION": "Cuidar compañero animal y reconocer senderos (1 hora, Trato con Bestias)",
+    "SHAMAN_TOTEM": "Tallar y armonizar tótems espirituales (1 hora, Naturaleza)",
+    "BARD_RUMORS": "Ensayar repertorio y recopilar rumores locales (1 hora, Persuasión)"
+  },
+  "combat": {
+    "title": "COMBATE TÁCTICO",
+    "chooseArchetype": "Elige el arquetipo del enemigo de prueba",
+    "archetypes": {
+      "VANGUARD": "Vanguardia Orco (Cuerpo a Cuerpo)",
+      "SKIRMISHER": "Escaramuzador Goblin (Cercano / Arco)",
+      "CASTER": "Conjurador Hostil (Lejano / Magia)",
+      "BOSS": "Campeón Arcano (Jefe de Prueba)"
+    },
+    "roundBanner": "Ronda {round} | Tu posición: {position}",
+    "enemyLine": "Enemigo: {name} | PG: {hp}/{hpMax} | Posición: {position} | Estado: {lifeState}",
+    "attackWeapon": "Atacar con arma equipada",
+    "castSpell": "Lanzar conjuro",
+    "moveBand": "Cambiar posición táctica (MELEE / NEAR / FAR)",
+    "dodge": "Esquivar (Acción defensiva)",
+    "useItem": "Usar consumible",
+    "retreat": "Intentar retirada táctica",
+    "endTurn": "Terminar turno",
+    "chooseSpell": "Selecciona el conjuro a lanzar",
+    "choosePosition": "Selecciona la banda de posición",
+    "chooseReaction": "Ventana de reacción táctica ({trigger})",
+    "victory": "Combate terminado: has obtenido la victoria.",
+    "retreated": "Combate terminado: lograste retirarte del enfrentamiento.",
+    "defeat": "Combate terminado: tu aventurero ha caído.",
+    "noConsumables": "No tienes consumibles disponibles.",
+    "noSpells": "No conoces conjuros para lanzar."
+  },
+  "events": {
+    "logTitle": "REGISTRO DE SUCESOS",
+    "timeAdvanced": "Tiempo transcurrido: +{minutes} min -> {calendar}",
+    "vitalityChanged": "Vitalidad ({actor}): PG {prevHp} -> {curHp} [{lifeState}]",
+    "conditionChanged": "Estado ({actor}): {condition} ({change})",
+    "combatResolved": "Acción de combate ({actor}): {detail}{dmg}{heal}",
+    "damageSuffix": " | Daño: {amount}",
+    "healSuffix": " | Curación: {amount}",
+    "commandRejected": "Acción rechazada: {reason}",
+    "actorDied": "Muerte permanente confirmada para {actor}."
+  }
+}

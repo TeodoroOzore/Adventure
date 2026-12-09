@@ -26,10 +26,10 @@ Construimos el juego como ingenieros de sistemas de videojuegos: **de los cimien
 - Inventario, equipo, botin y arquitectura de **estados fisicos, mentales y enfermedades**.
 - Sistema de guardado transaccional al salir (`saves/`) y **Cementerio de Caidos** (`cemetery/`).
 
-### Fase 3: Infraestructura i18n, Motor Procedural Base y Menus CLI
-- Motor `i18n` en espanol neutro con soporte de interpolacion y concordancia gramatical.
-- Constructores y validadores de grafos (nodos, aristas, conectividad garantizada), tablas ponderadas condicionales y maquinas de estado.
-- Adaptador `src/cli/` de menus contextuales con opciones numeradas y visor transparente de tiradas de dados y estado del personaje.
+### Fase 3: Infraestructura i18n, Motor Procedural Base y Menus CLI (Completada)
+- Motor `i18n` en espanol neutro con soporte de interpolacion estricta, concordancia gramatical completa (`el`/`la`/`al`/`del`, excepcion `a/ha` tonica, flexion de adjetivos), catalogos enriquecidos y gramaticas recursivas deterministas.
+- Constructores y validadores de grafos (conectividad 100%, 3 a 8 caminos distintos, sub-misiones/objetivos secundarios y derivados), Modelo Hibrido de Biomas (36 biomas + 81 tipos de locacion), tablas ponderadas condicionales, maquinas de estado, relojes de progreso y perfiles multi-enfoque por *seed* + *sub-seeds* (26 arquetipos de situacion).
+- Adaptador `src/cli/` en Node puro con menus contextuales numerados, creacion de personaje (`STANDARD_ARRAY`, `POINT_BUY` y `4d6 drop lowest`), acciones de clase, visor de mundo/rumores, combate tactico interactivo, barra de estado con fecha/hora y visor transparente de tiradas d20.
 
 ### Fase 4: Primer Corte Vertical Jugable (Core Loop Completo)
 - Implementacion de punta a punta de un ciclo completo desde el **Gremio**:

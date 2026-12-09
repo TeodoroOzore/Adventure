@@ -13,19 +13,20 @@ import type { ExecuteHybridTechniqueInput } from '../../rules/classes/hybrid/hyb
 import type { ExecuteMartialTechniqueInput } from '../../rules/classes/martial/martial-technique-types.js';
 import type { ExecuteMysticTechniqueInput } from '../../rules/classes/mystic/mystic-technique-types.js';
 import type { CastSpellOptions } from '../../rules/spells/spell-casting-validation.js';
+import type {
+  CombatActionOutcome,
+  CombatMovementSource,
+  CombatUtilityActionKind,
+} from './combat-action-types.js';
+import { resolveCombatUseItem } from './combat-consumables.js';
 import {
-  type CombatActionOutcome,
-  type CombatMovementSource,
-  type CombatUtilityActionKind,
-  resolveCombatClassTechnique,
   resolveCombatMoveBand,
-  resolveCombatSpellCast,
   resolveCombatTacticalRetreat,
   resolveCombatUtilityAction,
-  resolveCombatWeaponAttack,
-} from './combat-action-resolvers.js';
-import { resolveCombatUseItem } from './combat-consumables.js';
+} from './combat-movement-and-utility.js';
+import { resolveCombatSpellCast } from './combat-spell-resolver.js';
 import { type StartCombatParticipantInput, getActiveParticipant } from './combat-state.js';
+import { resolveCombatClassTechnique } from './combat-technique-resolver.js';
 import {
   advanceCombatUntilPlayerDecision,
   emitDiceChecks,
@@ -33,6 +34,7 @@ import {
   resolvePendingReactionAndContinue,
   startCombatEncounter,
 } from './combat-turn-engine.js';
+import { resolveCombatWeaponAttack } from './combat-weapon-resolver.js';
 
 export type CombatStartCommand = GameCommand<
   'COMBAT_START',
@@ -50,6 +52,7 @@ export type CombatAttackWeaponCommand = GameCommand<
     readonly actorId: string;
     readonly targetId: string;
     readonly offHandBonusStrike?: boolean;
+    readonly useRecklessAssault?: boolean;
     readonly usePrecisionLunge?: boolean;
     readonly useMenacingBlow?: boolean;
     readonly useSunderingStrike?: boolean;
@@ -220,6 +223,9 @@ export function registerCombatCommands(registry: CommandRegistry): void {
       {
         ...(cmd.payload.offHandBonusStrike !== undefined
           ? { offHandBonusStrike: cmd.payload.offHandBonusStrike }
+          : {}),
+        ...(cmd.payload.useRecklessAssault !== undefined
+          ? { useRecklessAssault: cmd.payload.useRecklessAssault }
           : {}),
         ...(cmd.payload.usePrecisionLunge !== undefined
           ? { usePrecisionLunge: cmd.payload.usePrecisionLunge }

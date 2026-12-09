@@ -125,11 +125,17 @@ export function executeHostileCombatTurn(
     };
   }
 
-  const isCaster = workingHostile.classId === 'MAGE';
-  const isRanged =
-    workingHostile.classId === 'ROGUE' ||
-    workingHostile.classId === 'RANGER' ||
-    workingHostile.classId === 'MAGE';
+  const equippedMainForRole =
+    workingHostile.equipment.mainHand !== null
+      ? workingHostile.inventory.find((i) => i.instanceId === workingHostile.equipment.mainHand)
+      : undefined;
+  const mainWeaponProps = equippedMainForRole?.weaponProperties ?? [];
+  const hasRangedWeapon = mainWeaponProps.includes('RANGED') || mainWeaponProps.includes('THROWN');
+  const isCaster =
+    workingHostile.classId === 'MAGE' ||
+    workingHostile.classId === 'SORCERER' ||
+    workingHostile.classId === 'WARLOCK';
+  const isRanged = hasRangedWeapon || isCaster;
 
   // Step 1: Tactical band positioning
   // In the 3-band model, melee fighters hold/advance to MELEE; ranged fighters prefer NEAR/FAR.
@@ -144,6 +150,7 @@ export function executeHostileCombatTurn(
       desiredBand = 'NEAR';
     }
     if (desiredBand !== workingHostile.combatPosition) {
+      const leavingMelee = workingHostile.combatPosition === 'MELEE' && desiredBand !== 'MELEE';
       workingHostile = { ...workingHostile, combatPosition: desiredBand };
       workingEncounter = updateParticipantInEncounter(workingEncounter, hostileId, (p) => ({
         ...p,
@@ -152,6 +159,52 @@ export function executeHostileCombatTurn(
           freeMovementRemaining: Math.max(0, p.turnEconomy.freeMovementRemaining - 1),
         },
       }));
+
+      // Leaving MELEE without Disengage provokes a voluntary Opportunity Attack from a player in MELEE
+      if (
+        leavingMelee &&
+        !pHostile.turnEconomy.hasDisengaged &&
+        workingHostile.raceId !== 'GOBLIN'
+      ) {
+        for (const candidate of Object.values(workingEncounter.participants)) {
+          if (candidate.side !== 'PLAYER_PARTY' || candidate.controlMode !== 'PLAYER_MANUAL') {
+            continue;
+          }
+          const playerActor = actors[candidate.actorId];
+          if (
+            playerActor === undefined ||
+            playerActor.vitality.lifeState !== 'ALIVE' ||
+            playerActor.combatPosition !== 'MELEE'
+          ) {
+            continue;
+          }
+          const oppWindow = createPendingReactionWindow(
+            workingEncounter,
+            playerActor,
+            workingHostile.id,
+            'ENEMY_LEAVING_MELEE',
+            0,
+            null,
+            null,
+            false,
+          );
+          if (oppWindow !== null) {
+            workingEncounter = {
+              ...workingEncounter,
+              pendingReaction: oppWindow,
+            };
+            return {
+              encounter: workingEncounter,
+              updatedActors: { [hostileId]: workingHostile },
+              checkResults: [],
+              damageDealt: 0,
+              targetActorId: playerActor.id,
+              detailKey: 'combat.ai.leaving_melee_pending_reaction',
+              reactionPrompted: oppWindow,
+            };
+          }
+        }
+      }
     }
   }
 
@@ -332,32 +385,61 @@ export function executeHostileCombatTurn(
       hasHostileInMeleeWithAttacker: workingHostile.combatPosition === 'MELEE' && hostileInMelee,
     });
     if (!posEval.inRange) {
-      // Advance/close distance or pressure target into MELEE if out of weapon range
-      const nextBand =
-        workingHostile.combatPosition !== 'MELEE'
-          ? stepTowardsBand(workingHostile.combatPosition, 'MELEE')
-          : workingHostile.combatPosition;
-      workingHostile = { ...workingHostile, combatPosition: nextBand };
-      // If hostile is already in MELEE and target is kiting in NEAR/FAR, hostile surges forward to engage
-      const pulledTarget: ActorState =
-        workingHostile.combatPosition === 'MELEE' && workingTarget.combatPosition !== 'MELEE'
-          ? {
-              ...workingTarget,
-              combatPosition: stepTowardsBand(workingTarget.combatPosition, 'MELEE'),
-            }
-          : workingTarget;
+      // Advance/close distance if not in MELEE yet; if already in MELEE against a kiting target,
+      // perform an explicit Pursuit d20 Athletics check vs target's Athletics/Acrobatics DC.
+      if (workingHostile.combatPosition !== 'MELEE') {
+        const nextBand = stepTowardsBand(workingHostile.combatPosition, 'MELEE');
+        workingHostile = { ...workingHostile, combatPosition: nextBand };
+        return {
+          encounter: workingEncounter,
+          updatedActors: { [hostileId]: workingHostile },
+          checkResults: [],
+          damageDealt: 0,
+          targetActorId: workingTarget.id,
+          detailKey: `combat.ai.close_distance:${nextBand}`,
+          reactionPrompted: null,
+        };
+      }
+
+      const hostileSheet = computeActorSheet(workingHostile);
+      const evasionDc =
+        10 + Math.max(targetSheet.skillModifiers.ATHLETICS, targetSheet.skillModifiers.ACROBATICS);
+      const pursuitCheck = rollD20Check(rng, {
+        category: 'SKILL_CHECK',
+        modifiers: [
+          { sourceKey: 'sheet.skill.athletics', value: hostileSheet.skillModifiers.ATHLETICS },
+        ],
+        targetDcOrAc: evasionDc,
+      });
+      const pursuitSucceeded =
+        pursuitCheck.outcome === 'SUCCESS' || pursuitCheck.outcome === 'CRITICAL_SUCCESS';
+
+      if (pursuitSucceeded && workingTarget.combatPosition !== 'MELEE') {
+        const pulledTarget: ActorState = {
+          ...workingTarget,
+          combatPosition: stepTowardsBand(workingTarget.combatPosition, 'MELEE'),
+        };
+        return {
+          encounter: workingEncounter,
+          updatedActors: {
+            [hostileId]: workingHostile,
+            [pulledTarget.id]: pulledTarget,
+          },
+          checkResults: [pursuitCheck],
+          damageDealt: 0,
+          targetActorId: workingTarget.id,
+          detailKey: 'combat.ai.pursuit_success',
+          reactionPrompted: null,
+        };
+      }
+
       return {
         encounter: workingEncounter,
-        updatedActors: {
-          [hostileId]: workingHostile,
-          ...(pulledTarget.combatPosition !== workingTarget.combatPosition
-            ? { [pulledTarget.id]: pulledTarget }
-            : {}),
-        },
-        checkResults: [],
+        updatedActors: { [hostileId]: workingHostile },
+        checkResults: [pursuitCheck],
         damageDealt: 0,
         targetActorId: workingTarget.id,
-        detailKey: `combat.ai.close_distance:${nextBand}`,
+        detailKey: 'combat.ai.pursuit_failed',
         reactionPrompted: null,
       };
     }
@@ -420,20 +502,30 @@ export function executeHostileCombatTurn(
       };
     }
 
-    const dmgRes = applyDamageToActor(workingTarget, totalRawHitDamage, {
-      damageType: primaryDamageType,
-      isCriticalHit: anyCrit,
-      causeKey: `combat.ai.weapon:${workingHostile.id}`,
-      currentClockSeconds,
-      rng,
-    });
-    workingTarget = dmgRes.actor;
-    if (dmgRes.concentrationCheckResult !== null && dmgRes.concentrationCheckResult !== undefined) {
-      checkResults.push(dmgRes.concentrationCheckResult);
+    let totalEffectiveDamage = 0;
+    for (const strike of strikeRound.strikes) {
+      if (strike.damageDealt <= 0 || workingTarget.vitality.lifeState === 'DEAD') {
+        continue;
+      }
+      const dmgRes = applyDamageToActor(workingTarget, strike.damageDealt, {
+        damageType: strike.damageType,
+        isCriticalHit: strike.isCriticalHit,
+        causeKey: `combat.ai.weapon:${workingHostile.id}`,
+        currentClockSeconds,
+        rng,
+      });
+      workingTarget = dmgRes.actor;
+      totalEffectiveDamage += dmgRes.effectiveDamage;
+      if (
+        dmgRes.concentrationCheckResult !== null &&
+        dmgRes.concentrationCheckResult !== undefined
+      ) {
+        checkResults.push(dmgRes.concentrationCheckResult);
+      }
     }
     workingEncounter = {
       ...workingEncounter,
-      totalDamageTakenByPlayer: workingEncounter.totalDamageTakenByPlayer + dmgRes.effectiveDamage,
+      totalDamageTakenByPlayer: workingEncounter.totalDamageTakenByPlayer + totalEffectiveDamage,
     };
     return {
       encounter: workingEncounter,
@@ -442,7 +534,7 @@ export function executeHostileCombatTurn(
         [workingTarget.id]: workingTarget,
       },
       checkResults,
-      damageDealt: dmgRes.effectiveDamage,
+      damageDealt: totalEffectiveDamage,
       targetActorId: workingTarget.id,
       detailKey: 'combat.ai.weapon_hit',
       reactionPrompted: null,

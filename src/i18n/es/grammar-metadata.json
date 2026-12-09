@@ -1,0 +1,231 @@
+{
+  "itemTemplates": {
+    "item.weapon.dagger": { "gender": "F", "number": "SG", "plural": "Dagas" },
+    "item.weapon.sickle": { "gender": "F", "number": "SG", "plural": "Hoces" },
+    "item.weapon.handaxe": {
+      "gender": "F",
+      "number": "SG",
+      "startsWithStressedA": true,
+      "plural": "Hachas de Mano"
+    },
+    "item.weapon.javelin": { "gender": "F", "number": "SG", "plural": "Jabalinas" },
+    "item.weapon.mace": { "gender": "F", "number": "SG", "plural": "Mazas" },
+    "item.weapon.spear": { "gender": "F", "number": "SG", "plural": "Lanzas" },
+    "item.weapon.quarterstaff": { "gender": "M", "number": "SG", "plural": "Bastones" },
+    "item.weapon.shortbow": { "gender": "M", "number": "SG", "plural": "Arcos Cortos" },
+    "item.weapon.light_crossbow": { "gender": "F", "number": "SG", "plural": "Ballestas Ligeras" },
+    "item.weapon.shortsword": { "gender": "F", "number": "SG", "plural": "Espadas Cortas" },
+    "item.weapon.scimitar": { "gender": "F", "number": "SG", "plural": "Cimitarras" },
+    "item.weapon.rapier": { "gender": "M", "number": "SG", "plural": "Estoques" },
+    "item.weapon.longsword": { "gender": "F", "number": "SG", "plural": "Espadas Largas" },
+    "item.weapon.battleaxe": {
+      "gender": "F",
+      "number": "SG",
+      "startsWithStressedA": true,
+      "plural": "Hachas de Batalla"
+    },
+    "item.weapon.warhammer": { "gender": "M", "number": "SG", "plural": "Martillos de Guerra" },
+    "item.weapon.flail": { "gender": "M", "number": "SG", "plural": "Manguales" },
+    "item.weapon.morningstar": { "gender": "M", "number": "SG", "plural": "Luceros del Alba" },
+    "item.weapon.trident": { "gender": "M", "number": "SG", "plural": "Tridentes" },
+    "item.weapon.greataxe": { "gender": "F", "number": "SG", "plural": "Grandes Hachas" },
+    "item.weapon.greatsword": { "gender": "M", "number": "SG", "plural": "Mandobles" },
+    "item.weapon.halberd": { "gender": "F", "number": "SG", "plural": "Alabardas" },
+    "item.weapon.maul": { "gender": "M", "number": "SG", "plural": "Mazos a Dos Manos" },
+    "item.weapon.hand_crossbow": { "gender": "F", "number": "SG", "plural": "Ballestas de Mano" },
+    "item.weapon.longbow": { "gender": "M", "number": "SG", "plural": "Arcos Largos" },
+    "item.weapon.heavy_crossbow": { "gender": "F", "number": "SG", "plural": "Ballestas Pesadas" },
+    "item.weapon.pistol": { "gender": "F", "number": "SG", "plural": "Pistolas de Chispa" },
+    "item.weapon.musket": { "gender": "M", "number": "SG", "plural": "Mosquetes" },
+    "item.focus.arcane_orb": { "gender": "M", "number": "SG", "plural": "Orbes Arcanos" },
+    "item.focus.grimoire": { "gender": "M", "number": "SG", "plural": "Grimorios Canalizadores" },
+    "item.focus.reliquary_symbol": {
+      "gender": "M",
+      "number": "SG",
+      "plural": "Símbolos Relicarios"
+    },
+    "item.focus.totemic_fetish": { "gender": "M", "number": "SG", "plural": "Fetiches Totémicos" },
+    "item.focus.bardic_instrument": {
+      "gender": "M",
+      "number": "SG",
+      "plural": "Instrumentos Bárdicos"
+    },
+    "item.armor.cloth_robes": { "gender": "F", "number": "SG", "plural": "Túnicas de Tela" },
+    "item.armor.ritual_vestments": {
+      "gender": "F",
+      "number": "PL",
+      "plural": "Vestiduras Rituales"
+    },
+    "item.armor.discipline_garb": {
+      "gender": "M",
+      "number": "SG",
+      "plural": "Atuendos de Disciplina"
+    },
+    "item.armor.warded_robes": { "gender": "F", "number": "SG", "plural": "Túnicas Resguardadas" },
+    "item.armor.padded": { "gender": "F", "number": "SG", "plural": "Armaduras Acolchadas" },
+    "item.armor.leather": { "gender": "F", "number": "SG", "plural": "Armaduras de Cuero" },
+    "item.armor.studded_leather": { "gender": "M", "number": "SG", "plural": "Cueros Tachonados" },
+    "item.armor.hide": { "gender": "F", "number": "SG", "plural": "Armaduras de Pieles" },
+    "item.armor.chain_shirt": { "gender": "M", "number": "SG", "plural": "Camisotes de Malla" },
+    "item.armor.scale_mail": { "gender": "F", "number": "SG", "plural": "Cotas de Escamas" },
+    "item.armor.breastplate": { "gender": "F", "number": "SG", "plural": "Corazas" },
+    "item.armor.half_plate": { "gender": "F", "number": "SG", "plural": "Medias Armaduras" },
+    "item.armor.ring_mail": { "gender": "F", "number": "SG", "plural": "Cotas de Anillos" },
+    "item.armor.chainmail": { "gender": "F", "number": "SG", "plural": "Cotas de Malla" },
+    "item.armor.splint": { "gender": "F", "number": "SG", "plural": "Armaduras de Bandas" },
+    "item.armor.full_plate": {
+      "gender": "F",
+      "number": "SG",
+      "plural": "Armaduras de Placas Completas"
+    },
+    "item.shield.buckler": { "gender": "F", "number": "SG", "plural": "Rodelas" },
+    "item.shield.wooden": { "gender": "M", "number": "SG", "plural": "Escudos de Madera" },
+    "item.shield.tower": { "gender": "M", "number": "SG", "plural": "Escudos Pavés" },
+    "item.head.scout_hood": { "gender": "F", "number": "SG", "plural": "Capuchas de Explorador" },
+    "item.head.arcane_circlet": { "gender": "F", "number": "SG", "plural": "Diademas Arcanas" },
+    "item.head.iron_coif": { "gender": "F", "number": "SG", "plural": "Cofias de Hierro" },
+    "item.head.great_helm": { "gender": "M", "number": "SG", "plural": "Grandes Yelmos" },
+    "item.cloak.traveler": { "gender": "F", "number": "SG", "plural": "Capas de Viajero" },
+    "item.cloak.shadow_mantle": { "gender": "M", "number": "SG", "plural": "Mantos de Sombras" },
+    "item.cloak.order_cape": { "gender": "F", "number": "SG", "plural": "Capas de Orden" },
+    "item.hands.deft_gloves": { "gender": "M", "number": "PL", "plural": "Guantes de Precisión" },
+    "item.hands.combat_bracers": { "gender": "M", "number": "PL", "plural": "Brazales de Combate" },
+    "item.hands.steel_gauntlets": {
+      "gender": "M",
+      "number": "PL",
+      "plural": "Guanteletes de Acero"
+    },
+    "item.feet.silent_boots": { "gender": "F", "number": "PL", "plural": "Botas Silenciosas" },
+    "item.feet.marching_boots": { "gender": "F", "number": "PL", "plural": "Botas de Marcha" },
+    "item.feet.armored_greaves": { "gender": "F", "number": "PL", "plural": "Grebas Acorazadas" },
+    "item.neck.chain_necklace": {
+      "gender": "M",
+      "number": "SG",
+      "plural": "Collares de Eslabones"
+    },
+    "item.neck.runic_torc": { "gender": "M", "number": "SG", "plural": "Torques Rúnicos" },
+    "item.amulet.warding": { "gender": "M", "number": "SG", "plural": "Amuletos Protectores" },
+    "item.amulet.ritual_talisman": {
+      "gender": "M",
+      "number": "SG",
+      "plural": "Talismanes Rituales"
+    },
+    "item.ring.signet": { "gender": "M", "number": "SG", "plural": "Anillos de Sello" },
+    "item.ring.gemmed_band": { "gender": "F", "number": "SG", "plural": "Sortijas Engastadas" },
+    "item.accessory.utility_belt": {
+      "gender": "M",
+      "number": "SG",
+      "plural": "Cinturones Tácticos"
+    },
+    "item.accessory.component_pouch": {
+      "gender": "F",
+      "number": "SG",
+      "plural": "Bolsas de Componentes"
+    },
+    "item.tool.thieves_tools": {
+      "gender": "F",
+      "number": "PL",
+      "plural": "Herramientas de Ladrón"
+    },
+    "item.tool.healer_herbal_kit": {
+      "gender": "M",
+      "number": "SG",
+      "plural": "Estuches de Herboristería"
+    },
+    "item.tool.alchemist_poison_kit": {
+      "gender": "M",
+      "number": "SG",
+      "plural": "Instrumentales Alquímicos y de Venenos"
+    },
+    "item.tool.climbing_rig": { "gender": "M", "number": "SG", "plural": "Aparejos de Escalada" },
+    "item.tool.lantern": { "gender": "F", "number": "SG", "plural": "Linternas Sordas" },
+    "item.tool.torch": { "gender": "F", "number": "SG", "plural": "Antorchas" },
+    "item.consumable.rations": { "gender": "F", "number": "PL", "plural": "Raciones de Viaje" },
+    "item.consumable.waterskin": { "gender": "M", "number": "SG", "plural": "Odres de Agua" },
+    "item.consumable.healing_tonic": {
+      "gender": "M",
+      "number": "SG",
+      "plural": "Tónicos Curativos"
+    },
+    "item.consumable.mana_ether": { "gender": "M", "number": "SG", "plural": "Éteres de Maná" },
+    "item.consumable.smelling_salts": {
+      "gender": "F",
+      "number": "PL",
+      "plural": "Sales Reanimadoras"
+    },
+    "item.consumable.bandages": { "gender": "F", "number": "PL", "plural": "Vendas Limpias" },
+    "item.consumable.antitoxin_vial": {
+      "gender": "M",
+      "number": "SG",
+      "plural": "Viales Antitoxina"
+    },
+    "item.consumable.disease_salve": {
+      "gender": "M",
+      "number": "SG",
+      "plural": "Bálsamos Purificadores"
+    },
+    "item.consumable.elemental_blade_oil": {
+      "gender": "M",
+      "number": "SG",
+      "plural": "Aceites Elementales para Filos"
+    },
+    "item.consumable.ammunition_pack": {
+      "gender": "M",
+      "number": "SG",
+      "plural": "Estuches de Munición"
+    }
+  },
+  "races": {
+    "HUMAN": { "gender": "M", "number": "SG", "plural": "Humanos" },
+    "DWARF": { "gender": "M", "number": "SG", "plural": "Enanos" },
+    "GOLIATH": { "gender": "M", "number": "SG", "plural": "Goliats" },
+    "GNOME": { "gender": "M", "number": "SG", "plural": "Gnomos" },
+    "HIGH_ELF": { "gender": "M", "number": "SG", "plural": "Altos Elfos" },
+    "DARK_ELF": { "gender": "M", "number": "SG", "plural": "Elfos Oscuros" },
+    "SYLVAN_ELF": { "gender": "M", "number": "SG", "plural": "Elfos Silvanos" },
+    "OCEANIC_ELF": { "gender": "M", "number": "SG", "plural": "Elfos Oceánicos" },
+    "ORC": { "gender": "M", "number": "SG", "plural": "Orcos" },
+    "TROLL": { "gender": "M", "number": "SG", "plural": "Trolls" },
+    "GOBLIN": { "gender": "M", "number": "SG", "plural": "Goblins" },
+    "SAURIAN": { "gender": "M", "number": "SG", "plural": "Saurios" },
+    "RATOSH": { "gender": "M", "number": "SG", "plural": "Ratosh" },
+    "GALIK": { "gender": "M", "number": "SG", "plural": "Galik" }
+  },
+  "classes": {
+    "WARRIOR": { "gender": "M", "number": "SG", "plural": "Guerreros" },
+    "MONK": { "gender": "M", "number": "SG", "plural": "Monjes" },
+    "PALADIN": { "gender": "M", "number": "SG", "plural": "Paladines" },
+    "PRIEST": { "gender": "M", "number": "SG", "plural": "Sacerdotes" },
+    "RANGER": { "gender": "M", "number": "SG", "plural": "Exploradores" },
+    "ROGUE": { "gender": "M", "number": "SG", "plural": "Pícaros" },
+    "MAGE": { "gender": "M", "number": "SG", "plural": "Magos" },
+    "SORCERER": { "gender": "M", "number": "SG", "plural": "Hechiceros" },
+    "BARD": { "gender": "M", "number": "SG", "plural": "Bardos" },
+    "WARLOCK": { "gender": "M", "number": "SG", "plural": "Brujos" },
+    "BARBARIAN": { "gender": "M", "number": "SG", "plural": "Bárbaros" },
+    "DRUID": { "gender": "M", "number": "SG", "plural": "Druidas" },
+    "SUMMONER": { "gender": "M", "number": "SG", "plural": "Convocadores" },
+    "SHAMAN": { "gender": "M", "number": "SG", "plural": "Chamanes" }
+  },
+  "conditions": {
+    "AGONY": { "gender": "F", "number": "SG", "plural": "Agonías" },
+    "WOUNDED": { "gender": "M", "number": "SG", "plural": "Malheridos" },
+    "EXHAUSTED": { "gender": "M", "number": "SG", "plural": "Agotados" },
+    "ENCUMBERED": { "gender": "M", "number": "SG", "plural": "Sobrecargados" },
+    "NON_PROFICIENT_ARMOR": { "gender": "F", "number": "SG", "plural": "Armaduras Inadecuadas" },
+    "POISONED": { "gender": "M", "number": "SG", "plural": "Envenenados" },
+    "BLEEDING": { "gender": "M", "number": "SG", "plural": "Sangrados" },
+    "PRONE": { "gender": "M", "number": "SG", "plural": "Derribados" },
+    "FROZEN": { "gender": "M", "number": "SG", "plural": "Congelados" },
+    "PARALYZED": { "gender": "M", "number": "SG", "plural": "Paralizados" },
+    "BURNED": { "gender": "M", "number": "SG", "plural": "Quemados" },
+    "ELECTROCUTED": { "gender": "M", "number": "SG", "plural": "Electrocutados" },
+    "BLINDED": { "gender": "M", "number": "SG", "plural": "Cegados" },
+    "CORRODED": { "gender": "M", "number": "SG", "plural": "Corroídos" },
+    "SHAKEN": { "gender": "M", "number": "SG", "plural": "Conmocionados" },
+    "PARANOID": { "gender": "M", "number": "SG", "plural": "Paranoicos" },
+    "STRESSED": { "gender": "M", "number": "SG", "plural": "Estresados" },
+    "FEVER": { "gender": "F", "number": "SG", "plural": "Fiebres" },
+    "ROT": { "gender": "F", "number": "SG", "plural": "Podredumbres" }
+  }
+}

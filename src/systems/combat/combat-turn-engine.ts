@@ -11,6 +11,10 @@ import { applyDamageToActor } from '../../rules/actor/actor-damage.js';
 import { computeActorSheet } from '../../rules/actor/actor-sheet.js';
 import { removeConditionById } from '../../rules/actor/actor-types.js';
 import { rollActorDeathSave } from '../../rules/actor/actor-vitality-and-saves.js';
+import {
+  prepareActorForCombatStart,
+  resetActorAfterCombat,
+} from '../../rules/classes/dual-resource-pools.js';
 import { rollD20Check, rollDicePool } from '../../rules/dice/d20-resolution.js';
 import { executeAutoAllyTurn, executeHybridBeastTurn } from './combat-ally-ai.js';
 import { executeHostileCombatTurn } from './combat-enemy-ai.js';
@@ -65,6 +69,20 @@ export function finalizeEncounterIfEnded(
     return encounter;
   }
 
+  if (nextStatus === 'VICTORY' || nextStatus === 'RETREATED') {
+    for (const participant of Object.values(encounter.participants)) {
+      if (participant.side !== 'PLAYER_PARTY') {
+        continue;
+      }
+      const actor = ctx.getActor(participant.actorId);
+      if (actor === undefined || actor.vitality.lifeState === 'DEAD') {
+        continue;
+      }
+      const sheet = computeActorSheet(actor);
+      ctx.setActor(resetActorAfterCombat(actor, sheet.effectiveAttributes));
+    }
+  }
+
   const finished: CombatEncounterState = {
     ...encounter,
     status: nextStatus,
@@ -95,7 +113,7 @@ export function advanceCombatUntilPlayerDecision(
   }
 
   const rng = ctx.getRng('dice');
-  const maxSteps = Math.max(12, encounter.turnOrder.length * 4);
+  const maxSteps = Math.max(40, encounter.turnOrder.length * 10);
   let shouldAdvanceIndex = advanceIndexFirst;
 
   for (let step = 0; step < maxSteps; step += 1) {
@@ -429,7 +447,9 @@ export function startCombatEncounter(
         `error.combat.actor_missing:${entry.actorId}`,
       );
     }
-    actorsMap[actor.id] = actor;
+    const prepared = prepareActorForCombatStart(actor);
+    ctx.setActor(prepared);
+    actorsMap[prepared.id] = prepared;
   }
 
   if (ctx.getCombatRound() === null) {

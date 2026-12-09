@@ -7,7 +7,11 @@ export type AbilityId = (typeof ABILITY_IDS)[number];
 
 export type AbilityScores = Readonly<Record<AbilityId, number>>;
 
-export const ATTRIBUTE_GENERATION_METHODS = ['STANDARD_ARRAY', 'POINT_BUY'] as const;
+export const ATTRIBUTE_GENERATION_METHODS = [
+  'STANDARD_ARRAY',
+  'POINT_BUY',
+  'ROLLED_4D6_DROP_LOWEST',
+] as const;
 export type AttributeGenerationMethod = (typeof ATTRIBUTE_GENERATION_METHODS)[number];
 
 export const SKILL_IDS = [

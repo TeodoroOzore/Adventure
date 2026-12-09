@@ -1,0 +1,99 @@
+{
+  "contractTitle": [
+    { "text": "#contractAction.cap# #contractTarget.de# en #landmark.def#", "weight": 3 },
+    { "text": "Sombras sobre #landmark.def#: #contractAction# #contractTarget.de#", "weight": 2 }
+  ],
+  "contractAction": [
+    { "text": "el rastro", "weight": 2 },
+    { "text": "el cobro", "weight": 2 },
+    { "text": "el silenciamiento", "weight": 1 },
+    { "text": "la recuperación", "weight": 2 }
+  ],
+  "contractTarget": [
+    { "text": "reliquia sellada", "nounMeta": { "gender": "F", "number": "SG" }, "weight": 2 },
+    { "text": "emisario desertor", "nounMeta": { "gender": "M", "number": "SG" }, "weight": 2 },
+    {
+      "text": "hacha juramentada",
+      "nounMeta": { "gender": "F", "number": "SG", "startsWithStressedA": true },
+      "weight": 1
+    },
+    { "text": "cargamento confiscado", "nounMeta": { "gender": "M", "number": "SG" }, "weight": 2 }
+  ],
+  "landmark": [
+    {
+      "text": "Castillo de la Bruma",
+      "nounMeta": { "gender": "M", "number": "SG" },
+      "requiredTags": ["biome:ruins"],
+      "weight": 3
+    },
+    {
+      "text": "Cuenca Cenicienta",
+      "nounMeta": { "gender": "F", "number": "SG" },
+      "requiredTags": ["biome:swamp"],
+      "weight": 3
+    },
+    {
+      "text": "Bosque de la Escarcha",
+      "nounMeta": { "gender": "M", "number": "SG" },
+      "requiredTags": ["biome:forest"],
+      "weight": 3
+    },
+    {
+      "text": "Puerto Blanco",
+      "nounMeta": { "gender": "M", "number": "SG" },
+      "requiredTags": ["biome:city"],
+      "weight": 3
+    },
+    { "text": "Paso del Aullido", "nounMeta": { "gender": "M", "number": "SG" }, "weight": 2 },
+    {
+      "text": "Torre del Vigía Quebrado",
+      "nounMeta": { "gender": "F", "number": "SG" },
+      "weight": 2
+    }
+  ],
+  "tavernRumor": [
+    {
+      "text": "Dicen que #rumorSubject.indef# cruzó cerca #landmark.de# #rumorTime#.",
+      "weight": 3
+    },
+    {
+      "text": "Los mercaderes murmuran sobre #rumorThreat.indef# que ronda cerca #landmark.de#.",
+      "weight": 2
+    }
+  ],
+  "rumorSubject": [
+    { "text": "mensajero sin emblema", "nounMeta": { "gender": "M", "number": "SG" }, "weight": 2 },
+    {
+      "text": "patrulla marcada por ceniza",
+      "nounMeta": { "gender": "F", "number": "SG" },
+      "weight": 2
+    },
+    { "text": "caravana sin escolta", "nounMeta": { "gender": "F", "number": "SG" }, "weight": 1 }
+  ],
+  "rumorThreat": [
+    {
+      "text": "enfermedad silenciosa",
+      "nounMeta": { "gender": "F", "number": "SG" },
+      "requiredTags": ["biome:swamp"],
+      "weight": 3
+    },
+    { "text": "banda de desertores", "nounMeta": { "gender": "F", "number": "SG" }, "weight": 2 },
+    {
+      "text": "pacto oculto entre casas rivales",
+      "nounMeta": { "gender": "M", "number": "SG" },
+      "requiredTags": ["biome:city"],
+      "weight": 3
+    },
+    {
+      "text": "bestia nocturna",
+      "nounMeta": { "gender": "F", "number": "SG" },
+      "requiredTags": ["time:night"],
+      "weight": 3
+    }
+  ],
+  "rumorTime": [
+    { "text": "durante la última madrugada", "requiredTags": ["time:night"], "weight": 3 },
+    { "text": "antes del amanecer", "weight": 2 },
+    { "text": "al caer la niebla", "weight": 2 }
+  ]
+}

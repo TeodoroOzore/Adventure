@@ -5,6 +5,7 @@ import type { CalendarSnapshot } from '../core/time/world-clock.js';
 import { getClassLabel, getRaceLabel } from './character-labels.js';
 import esCharacterDictionary from './es/character.json' with { type: 'json' };
 import esSystemDictionary from './es/system.json' with { type: 'json' };
+import { renderTemplate } from './template-engine.js';
 
 export const DEFAULT_LOCALE: SupportedLocale = 'es';
 
@@ -75,12 +76,13 @@ export function formatFallenHeroEpitaph(
 ): string {
   switch (locale) {
     case 'es':
-      return esCharacterDictionary.cemetery.epitaphTemplate
-        .replace('{name}', memorial.name)
-        .replace('{race}', getRaceLabel(memorial.raceId, locale))
-        .replace('{class}', getClassLabel(memorial.classId, locale))
-        .replace('{level}', memorial.level.toString())
-        .replace('{turn}', memorial.finalTurnNumber.toString())
-        .replace('{seed}', memorial.masterSeed);
+      return renderTemplate(esCharacterDictionary.cemetery.epitaphTemplate, {
+        name: memorial.name,
+        race: getRaceLabel(memorial.raceId, locale),
+        class: getClassLabel(memorial.classId, locale),
+        level: memorial.level,
+        turn: memorial.finalTurnNumber,
+        seed: memorial.masterSeed,
+      });
   }
 }

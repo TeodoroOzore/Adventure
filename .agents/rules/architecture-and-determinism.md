@@ -23,7 +23,7 @@ Reglas tecnicas obligatorias para preservar el determinismo por seed, el funcion
 ## 3. Modelo Procedural Hibrido
 - **Grafos combinatorios**: El mundo, las intrigas politicas, las cadenas de sub-misiones y las relaciones entre NPCs, facciones, secretos y objetivos se modelan como grafos dirigidos/no dirigidos validados tras su generacion (garantizando que todo conflicto tenga multiples rutas validas de resolucion).
 - **Maquinas de estado**: Regulan fases del Core Loop, combate por turnos, estados fisicos/mentales, enfermedades y rompecabezas/mecanismos.
-- **Tablas ponderadas condicionales**: Determinan encuentros, botin, rasgos y eventos filtrados por contexto (bioma, reputacion, tiempo, arquetipo de seed).
+- **Tablas ponderadas condicionales y Modelo Hibrido de Biomas**: Los biomas residen como propiedades/regiones persistentes y mutables en los nodos del grafo geografico (`biomeId`, clima, peligro, control faccional, eventos activos), mientras que las tablas ponderadas condicionales leen ese contexto del nodo junto con el reloj global y el arquetipo de seed para filtrar y ponderar encuentros, botin, clima, enfermedades y rasgos.
 - **Gramaticas y plantillas i18n**: Ensamblan descripciones, rumores y dialogos en `src/i18n/` sin logica acoplada al motor.
 
 ## 4. Fronteras Hexagonales y Flujo Comando -> Evento
