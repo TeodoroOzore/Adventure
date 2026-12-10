@@ -102,12 +102,10 @@ export function createActor(input: CreateActorInput): ActorState {
 
   let baseClassSkills: readonly SkillId[] = classDef.defaultSkillProficiencies;
   if (input.chosenClassSkills !== undefined) {
-    const allowedPool = classDef.eligibleSkillPool ?? classDef.defaultSkillProficiencies;
     const uniqueSkills = new Set(input.chosenClassSkills);
     if (
       input.chosenClassSkills.length !== classDef.defaultSkillProficiencies.length ||
-      uniqueSkills.size !== input.chosenClassSkills.length ||
-      input.chosenClassSkills.some((sk) => !allowedPool.includes(sk))
+      uniqueSkills.size !== input.chosenClassSkills.length
     ) {
       throw new CommandRejectedError(
         'INVALID_COMMAND_PAYLOAD',

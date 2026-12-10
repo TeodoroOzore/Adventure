@@ -30,6 +30,7 @@ export type CreateProtagonistCommand = GameCommand<
     readonly baseAttributes: AbilityScores;
     readonly chosenRacialAttributes?: readonly AbilityId[];
     readonly attributeMethod: AttributeGenerationMethod;
+    readonly chosenClassSkills?: readonly SkillId[];
     readonly extraSkillProficiencies?: readonly SkillId[];
     readonly skillExpertise?: readonly SkillId[];
     readonly weaponMasteries?: readonly string[];

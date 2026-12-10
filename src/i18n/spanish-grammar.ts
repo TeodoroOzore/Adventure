@@ -250,8 +250,8 @@ export function capitalizeFirst(text: string): string {
  */
 export function normalizeSpanishContractions(text: string): string {
   return text
-    .replace(/\bDe el\b/g, 'Del')
-    .replace(/\bde el\b/g, 'del')
-    .replace(/\bA el\b/g, 'Al')
-    .replace(/\ba el\b/g, 'al');
+    .replace(/(?<!\p{L})De el(?!\p{L})/gu, 'Del')
+    .replace(/(?<!\p{L})de el(?!\p{L})/gu, 'del')
+    .replace(/(?<!\p{L})A el(?!\p{L})/gu, 'Al')
+    .replace(/(?<!\p{L})a el(?!\p{L})/gu, 'al');
 }

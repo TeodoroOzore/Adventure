@@ -1,6 +1,6 @@
 import type { ActorState } from '../core/contracts/actor-state.js';
 import type { SupportedLocale } from '../core/core-boundary.js';
-import type { GameEvent, GameState } from '../core/engine/engine-types.js';
+import type { DiceCheckRolledEvent, GameEvent, GameState } from '../core/engine/engine-types.js';
 import { getCalendarSnapshot } from '../core/time/world-clock.js';
 import {
   getClassLabel,
@@ -11,7 +11,7 @@ import {
 } from '../i18n/character-labels.js';
 import { formatCliText, getCliDictionary } from '../i18n/cli-labels.js';
 import { getCombatActionDetailLabel, getCombatErrorLabel } from '../i18n/combat-labels.js';
-import { formatCalendarSnapshot, formatD20CheckBreakdown } from '../i18n/system-formatters.js';
+import { formatCalendarSnapshot, formatRollOutcome } from '../i18n/system-formatters.js';
 import { computeActorSheet } from '../rules/actor/actor-sheet.js';
 import type { CliTransport } from './cli-io.js';
 
@@ -60,6 +60,60 @@ function resolveActorDisplayName(state: GameState, actorId: string): string {
   return state.actors[actorId]?.name ?? actorId;
 }
 
+function resolveCheckActionLabel(event: DiceCheckRolledEvent, locale: SupportedLocale): string {
+  const key = event.checkKey;
+  if (key.startsWith('combat.')) {
+    return getCombatActionDetailLabel(key, locale);
+  }
+  if (key.startsWith('class_action.')) {
+    return 'Acción de clase';
+  }
+  if (key.startsWith('combat_analyze')) {
+    return 'Análisis de enemigo';
+  }
+  switch (event.category) {
+    case 'ATTACK_ROLL':
+      return 'Tirada de ataque';
+    case 'SAVING_THROW':
+      return 'Tirada de salvación';
+    case 'DEATH_SAVE':
+      return 'Salvación contra la muerte';
+    case 'INITIATIVE':
+      return 'Iniciativa';
+    case 'SKILL_CHECK':
+      return 'Prueba de habilidad';
+    case 'ABILITY_CHECK':
+      return 'Prueba de atributo';
+    case 'CONTEST':
+      return 'Prueba enfrentada';
+  }
+}
+
+export function formatReadableDiceCheck(
+  event: DiceCheckRolledEvent,
+  locale: SupportedLocale = 'es',
+): string {
+  const dict = getCliDictionary(locale);
+  const check = event.result;
+  const action = resolveCheckActionLabel(event, locale);
+  const outcome = formatRollOutcome(check.outcome, locale);
+  const modText =
+    check.modifiersTotal === 0
+      ? ''
+      : check.modifiersTotal > 0
+        ? ` + ${check.modifiersTotal}`
+        : ` - ${Math.abs(check.modifiersTotal)}`;
+
+  return formatCliText(dict.events.checkFormatted, {
+    action,
+    outcome,
+    natural: check.naturalRoll,
+    modText,
+    total: check.total,
+    target: check.targetDcOrAc,
+  });
+}
+
 export function formatGameEventLine(
   event: GameEvent,
   state: GameState,
@@ -69,7 +123,7 @@ export function formatGameEventLine(
 
   switch (event.type) {
     case 'DICE_CHECK_ROLLED':
-      return formatD20CheckBreakdown(event.result, locale);
+      return formatReadableDiceCheck(event, locale);
 
     case 'TIME_ADVANCED': {
       const minutes = Math.max(1, Math.round(event.deltaSeconds / 60));
@@ -126,12 +180,12 @@ export function formatGameEventLine(
   }
 }
 
-export function renderEventLog(
+export async function renderEventLog(
   io: CliTransport,
   events: readonly GameEvent[],
   state: GameState,
   locale: SupportedLocale = 'es',
-): void {
+): Promise<void> {
   const lines: string[] = [];
   for (const event of events) {
     const formatted = formatGameEventLine(event, state, locale);
@@ -147,6 +201,6 @@ export function renderEventLog(
   io.writeLine('');
   io.writeLine(`[${dict.events.logTitle}]`);
   for (const line of lines) {
-    io.writeLine(`  * ${line}`);
+    await io.writeNarrative(`  * ${line}`);
   }
 }

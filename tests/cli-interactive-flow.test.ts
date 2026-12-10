@@ -2,13 +2,25 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { CliTransport } from '../src/cli/cli-io.js';
-import { runInteractiveCli } from '../src/cli/cli-session-loop.js';
+import { type CliTransport, wordWrapText } from '../src/cli/cli-io.js';
+import { createFullCommandRegistry, runInteractiveCli } from '../src/cli/cli-session-loop.js';
+import { CLASS_IDS } from '../src/core/contracts/ancestries-and-classes.js';
+import { dispatchCommand } from '../src/core/engine/command-bus.js';
+import { createInitialGameState } from '../src/core/engine/turn-execution-context.js';
 import { createRngState } from '../src/core/rng/seeded-rng.js';
+import type { CreateProtagonistCommand } from '../src/rules/actor/actor-command-types.js';
 import {
   roll4d6DropLowestPool,
   validateBaseAttributes,
 } from '../src/rules/attributes/ability-scores.js';
+import { getClassDefinition } from '../src/rules/classes/class-registry.js';
+import { instantiateItemTemplate } from '../src/rules/inventory/item-catalog.js';
+import type {
+  CombatAttackWeaponCommand,
+  CombatEndTurnCommand,
+  CombatStartCommand,
+} from '../src/systems/combat/combat-commands.js';
+import { createScaledEnemyActor } from '../src/systems/combat/combat-enemy-archetypes.js';
 
 function createScriptedTransport(inputs: readonly string[]): {
   readonly transport: CliTransport;
@@ -19,6 +31,9 @@ function createScriptedTransport(inputs: readonly string[]): {
 
   const transport: CliTransport = {
     writeLine(text: string): void {
+      outputs.push(text);
+    },
+    async writeNarrative(text: string): Promise<void> {
       outputs.push(text);
     },
     async prompt(_question: string): Promise<string> {
@@ -37,12 +52,22 @@ function createScriptedTransport(inputs: readonly string[]): {
   return { transport, outputs };
 }
 
-describe('Bloque 3.3 - Interactive CLI Flow, 4d6 Roll, Class Actions, and Ironman Persistence', () => {
+describe('Bloque 3.3 - Interactive CLI Flow, UX Polish, and 14-Class Combat Smoke Test', () => {
   const tempDirs: string[] = [];
 
   afterEach(() => {
     for (const dir of tempDirs.splice(0)) {
       rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('word-wraps long descriptions cleanly without overflowing terminal width', () => {
+    const longText =
+      'Si hay una palabra que define a los Hume es versatilidad. Compensan su vida breve con un talento nato para la mayoría de las artes y oficios; desde el Goliat más colosal hasta el Gnomo más intrépido.';
+    const wrapped = wordWrapText(longText, 70, '     ');
+    expect(wrapped.length).toBeGreaterThan(2);
+    for (const line of wrapped) {
+      expect(line.length).toBeLessThanOrEqual(70);
     }
   });
 
@@ -66,22 +91,26 @@ describe('Bloque 3.3 - Interactive CLI Flow, 4d6 Roll, Class Actions, and Ironma
     expect(validation.valid).toBe(true);
   });
 
-  it('runs a full scripted session: create Rogue (4d6), view sheet & world, class action with visible d20, rest, save & reload Ironman', async () => {
+  it('runs Create World with back navigation, 18 free skills, opening scene, sheet tabs, gated class action, journal, inventory, and short rest', async () => {
     const tempRoot = mkdtempSync(join(tmpdir(), 'text-adventure-cli-'));
     tempDirs.push(tempRoot);
 
     const inputs: string[] = [
-      // Main menu -> 1) Nueva partida
-      '1',
-      // Name & seed
+      // Main menu -> 2) Crear mundo
+      '2',
       'Maren',
       'semilla-cli-prueba',
-      // Situation mode -> 1) Automatico
-      '1',
-      // Race category -> 1) HUME -> 2) Enano (no free racial attribute choices beyond category? HUME has 2 free choices)
+      '1', // Situation mode -> Auto
+      '2', // Start time -> Manual
+      '4', // Atardecer (19:00)
+      '2', // Opening scene -> Manual
+      '1', // Taberna
+      // Race category -> 2) ELF, then 0) Back -> 1) HUME -> 2) Enano
+      '2',
+      '0',
       '1',
       '2',
-      // HUME 2 racial attribute choices -> 2 (DEX), 2 (CON from remaining)
+      // HUME 2 racial attribute choices -> 2 (DEX), 2 (CON)
       '2',
       '2',
       // Class archetype -> 1) Marcial -> 2) Picaro (ROGUE)
@@ -89,72 +118,93 @@ describe('Bloque 3.3 - Interactive CLI Flow, 4d6 Roll, Class Actions, and Ironma
       '2',
       // Attribute method -> 3) 4d6 drop lowest
       '3',
-      // Assign 6 rolled values one by one (pick 1st remaining each time; last is automatic)
       '1',
       '1',
       '1',
       '1',
       '1',
-      // Active session -> 1) Ver ficha
-      '1',
-      // Active session -> 2) Ver mundo de la semilla y rumores
-      '2',
-      // Active session -> 3) Acciones de clase -> 1) Preparar venenos (Picaro)
-      '3',
-      '1',
-      // Active session -> 5) Descansar -> 1) Descanso corto
+      // Rogue 4 free skills from all 18 (pick 5 = Conocimiento Arcano + 3 more)
       '5',
       '1',
-      // Active session -> 7) Guardar y volver al menu principal
-      '7',
-      // Main menu -> 2) Continuar partida (Ironman) -> 1) Maren
-      '2',
       '1',
-      // Active session -> 7) Guardar y volver al menu principal
-      '7',
-      // Main menu -> 3) Cementerio de Caidos
+      '1',
+      // Rogue level 1 expertise (2 choices)
+      '1',
+      '1',
+      // Rogue weapon masteries -> 1) Recomendadas
+      '1',
+      // Active session -> 1) Ver ficha -> 1) Resumen, 2) 18 Habilidades, 3) Capacidades, 4) Volver
+      '1',
+      '1',
+      '2',
       '3',
-      // Main menu -> 4) Salir
       '4',
+      // Active session -> 2) Diario del aventurero
+      '2',
+      // Active session -> 3) Acciones de clase -> 3) Preparar venenos (bloqueada en Lv1!)
+      '3',
+      '3',
+      // Active session -> 3) Acciones de clase -> 1) Reconocer rutas de escape (disponible Lv1)
+      '3',
+      '1',
+      // Active session -> 4) Inventario -> 2) Sintonizar (ninguno requiere)
+      '4',
+      '2',
+      // Active session -> 5) Descansar -> 1) Descanso corto -> gastar 1 Dado de Golpe
+      '5',
+      '1',
+      '1',
+      // Active session -> 7) Guardar partida y volver al menu principal
+      '7',
+      // Main menu -> 5) Salir
+      '5',
     ];
 
     const { transport, outputs } = createScriptedTransport(inputs);
     await runInteractiveCli(transport, { rootDir: tempRoot, locale: 'es' });
 
     const fullTranscript = outputs.join('\n');
-    expect(fullTranscript).toContain('Resultados de 4d6 descartando el menor:');
-    expect(fullTranscript).toContain('Aventurero creado: Maren (Enano - Pícaro, Nivel 1).');
-    expect(fullTranscript).toContain('Fecha y Hora:');
-    expect(fullTranscript).toContain('FICHA DEL AVENTURERO');
-    expect(fullTranscript).toContain('PANORAMA DEL MUNDO DE LA SEMILLA');
-    expect(fullTranscript).toContain('[Tirada: d20(');
-    expect(fullTranscript).toContain('vs CD/CA 13 ->');
-    expect(fullTranscript).toContain('Partida Ironman guardada de forma segura.');
-    expect(fullTranscript).toContain('El Cementerio de Caídos aún no registra ningún aventurero.');
+    expect(fullTranscript).not.toMatch(/ironman/i);
+    expect(fullTranscript).toContain('Turno: 1');
+    expect(fullTranscript).toContain('19:00');
+    expect(fullTranscript).toContain('Apoyas tu vaso sobre la madera gastada de la taberna');
+    expect(fullTranscript).toContain('Kazgarath');
+    expect(fullTranscript).toContain('Conocimiento Arcano (Inteligencia)');
+    expect(fullTranscript).toContain('Espada Corta');
+    expect(fullTranscript).toContain('No cumples todavía el requisito para esta acción');
+    expect(fullTranscript).toContain('Acción de clase:');
+    expect(fullTranscript).toContain('EQUIPO EQUIPADO:');
+    expect(fullTranscript).toContain('Resultado del descanso:');
+    expect(fullTranscript).toContain('Dados de Golpe: 1 -> 0/1');
+    expect(fullTranscript).toContain('Partida guardada.');
   });
 
-  it('supports Point Buy allocation cleanly during character creation', async () => {
+  it('allows a Warrior to choose Arcana freely and supports Quick New Game + Point Buy', async () => {
     const tempRoot = mkdtempSync(join(tmpdir(), 'text-adventure-cli-pb-'));
     tempDirs.push(tempRoot);
 
     const inputs: string[] = [
-      '1', // Nueva partida
+      '1', // Nueva partida rapida
       'Aldric',
-      'semilla-point-buy',
-      '1', // Situacion automatica
       '3', // ORCUS
-      '1', // Orco (no free racial attribute choices)
+      '1', // Orco
       '1', // Marcial
       '1', // Guerrero
-      '2', // Point Buy (27 pts: 15=9, 14=7, 13=5, 12=4, 10=2, 8=0 -> total 27)
+      '2', // Point Buy (27 pts)
       '15',
       '14',
       '13',
       '12',
       '10',
       '8',
-      '7', // Guardar y salir al menu principal
-      '4', // Salir
+      // Warrior 3 free skills from all 18 (pick 5 = Conocimiento Arcano!)
+      '5',
+      '1',
+      '1',
+      // Warrior weapon masteries -> 1) Recomendadas
+      '1',
+      '7', // Guardar y volver al menu principal
+      '5', // Salir
     ];
 
     const { transport, outputs } = createScriptedTransport(inputs);
@@ -162,6 +212,138 @@ describe('Bloque 3.3 - Interactive CLI Flow, 4d6 Roll, Class Actions, and Ironma
 
     const fullTranscript = outputs.join('\n');
     expect(fullTranscript).toContain('Aventurero creado: Aldric (Orco - Guerrero, Nivel 1).');
-    expect(fullTranscript).toContain('Partida Ironman guardada de forma segura.');
+    expect(fullTranscript).toContain('Turno: 1');
+    expect(fullTranscript).toContain('Partida guardada.');
+  });
+
+  it('prompts a High Elf Mage to select initial cantrips and rank-1 spells within quota and shows them in Spanish', async () => {
+    const tempRoot = mkdtempSync(join(tmpdir(), 'text-adventure-cli-mage-'));
+    tempDirs.push(tempRoot);
+
+    const inputs: string[] = [
+      '1', // Nueva partida rapida
+      'Vaelen',
+      '2', // ELF
+      '1', // Alto Elfo
+      '2', // Mistico
+      '1', // Mago
+      '1', // Standard Array
+      '1',
+      '1',
+      '1',
+      '1',
+      '1',
+      // Mage class skills (2) + High Elf racial choice (1) + Mage expertise (1)
+      '1',
+      '1',
+      '1',
+      '1',
+      // Mage initial cantrips (3)
+      '1',
+      '1',
+      '1',
+      // Mage initial rank-1 spells (4)
+      '1',
+      '1',
+      '1',
+      '1',
+      // Active session -> 1) Ver ficha -> 3) Capacidades y conjuros -> 4) Volver
+      '1',
+      '3',
+      '4',
+      // Guardar y volver al menu principal
+      '7',
+      // Salir
+      '5',
+    ];
+
+    const { transport, outputs } = createScriptedTransport(inputs);
+    await runInteractiveCli(transport, { rootDir: tempRoot, locale: 'es' });
+
+    const fullTranscript = outputs.join('\n');
+    expect(fullTranscript).toContain('Anum Iril y Borealus');
+    expect(fullTranscript).toContain('Elige un truco inicial (Rango 0) [1 de');
+    expect(fullTranscript).toContain('Elige un conjuro inicial de Rango 1 [1 de');
+    expect(fullTranscript).toContain('Aventurero creado: Vaelen (Alto Elfo - Mago, Nivel 1).');
+    expect(fullTranscript).toContain('Conjuros conocidos:');
+    expect(fullTranscript).not.toContain('Conjuros conocidos: Ninguno');
+  });
+
+  it('verifies all 14 classes can start combat, attack, and end turn cleanly without runtime errors', () => {
+    const registry = createFullCommandRegistry();
+
+    for (const classId of CLASS_IDS) {
+      const classDef = getClassDefinition(classId);
+      const subclassOrPactId = classDef.subclassChoicesAtLevelOne[0] ?? null;
+      const actorId = `smoke_${classId.toLowerCase()}`;
+      const dagger = instantiateItemTemplate('DAGGER', `${actorId}_wpn`);
+      const baseState = createInitialGameState({ seed: `smoke-${classId}` });
+
+      const createCmd: CreateProtagonistCommand = {
+        type: 'CREATE_PROTAGONIST',
+        payload: {
+          id: actorId,
+          name: `Test ${classId}`,
+          raceId: 'ORC',
+          classId,
+          subclassOrPactId,
+          baseAttributes: { STR: 15, DEX: 14, CON: 13, INT: 12, WIS: 10, CHA: 8 },
+          attributeMethod: 'STANDARD_ARRAY',
+          initialInventory: [dagger],
+        },
+      };
+
+      let state = dispatchCommand(baseState, createCmd, registry).state;
+      const enemy = createScaledEnemyActor({
+        id: `foe_${classId.toLowerCase()}`,
+        name: 'Guardia de Prueba',
+        archetype: 'VANGUARD',
+        level: 1,
+        combatPosition: 'MELEE',
+      });
+      state = {
+        ...state,
+        actors: { ...state.actors, [enemy.id]: enemy },
+      };
+
+      const startCmd: CombatStartCommand = {
+        type: 'COMBAT_START',
+        payload: {
+          encounterId: `enc_${classId}`,
+          participants: [
+            { actorId, side: 'PLAYER_PARTY', controlMode: 'PLAYER_MANUAL' },
+            { actorId: enemy.id, side: 'HOSTILE', controlMode: 'HOSTILE_AI' },
+          ],
+        },
+      };
+
+      let step = dispatchCommand(state, startCmd, registry);
+      expect(step.committed, `COMBAT_START failed for ${classId}`).toBe(true);
+      state = step.state;
+
+      if (
+        state.combatEncounter?.status === 'ACTIVE' &&
+        state.combatEncounter.pendingReaction === null
+      ) {
+        const atkCmd: CombatAttackWeaponCommand = {
+          type: 'COMBAT_ATTACK_WEAPON',
+          payload: { actorId, targetId: enemy.id },
+        };
+        step = dispatchCommand(state, atkCmd, registry);
+        state = step.state;
+      }
+
+      if (
+        state.combatEncounter?.status === 'ACTIVE' &&
+        state.combatEncounter.pendingReaction === null
+      ) {
+        const endCmd: CombatEndTurnCommand = {
+          type: 'COMBAT_END_TURN',
+          payload: { actorId },
+        };
+        step = dispatchCommand(state, endCmd, registry);
+        expect(step.committed, `COMBAT_END_TURN failed for ${classId}`).toBe(true);
+      }
+    }
   });
 });

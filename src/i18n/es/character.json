@@ -77,6 +77,12 @@
     "ORCUS": "Orcus",
     "FERAL": "Feral"
   },
+  "raceCategoryDescriptions": {
+    "HUME": "Si hay una palabra que define a los Hume es versatilidad. Compensan su vida breve con un talento nato para la mayoría de las artes y oficios; desde el Goliat más colosal hasta el Gnomo más intrépido, comparten ambición, sentido de comunidad y el impulso de forjar imperios.",
+    "ELF": "Pueblo antiguo y solemne que vive siglos, con una percepción del tiempo distinta a la de otras razas. Los Elfos se vinculan tan profundamente con la tierra que habitan que sus cuerpos se adaptan con el paso de las eras a cada entorno.",
+    "ORCUS": "Estirpe brutal de poder y vigor incomparables. Poseen un fuerte sentido de comunidad y tradición, con énfasis en el honor, la fuerza de voluntad y la supervivencia.",
+    "FERAL": "Nadie sabe con certeza si conforman una sola estirpe o linajes propios. Reúnen las habilidades más diversas del mundo: combinan intelecto elevado con garras, colmillos y rasgos físicos únicos, ejemplo vivo de evolución y adaptación."
+  },
   "races": {
     "HUMAN": "Humano",
     "DWARF": "Enano",
@@ -92,6 +98,22 @@
     "SAURIAN": "Saurio",
     "RATOSH": "Ratosh",
     "GALIK": "Galik"
+  },
+  "raceDescriptions": {
+    "HUMAN": "El linaje Hume más equilibrado y versátil: aprenden con rapidez y prevalecen en todos los continentes y biomas conocidos. Naciones como Veleria, el Imperio Suhei, Las Marcas y Nistril dan muestra de su alcance.",
+    "DWARF": "Raza hermana de los Humanos. Aunque habitan numerosas ciudades de la superficie, su cuna son las imponentes ciudades-forja en las profundidades de las montañas como Kazgarath y Dum Holg. Antiguos, testarudos y desconfiados, pero profundamente leales y honorables.",
+    "GOLIATH": "Los Hume más imponentes físicamente, de dos a tres metros de altura y fuerza titánica. Mitos supremacistas los proclaman el origen de todos los Hume; poseen varios reinos, destacando la ciudadela de Ragerik en el frío norte.",
+    "GNOME": "La estirpe Hume más subestimada: compensan su pequeña estatura con una destreza manual y agilidad mental que pocos igualan. Se dice que si algo cambió de lugar sin explicación, hay un Gnomo involucrado.",
+    "HIGH_ELF": "El linaje élfico más antiguo del que hay registro. Habitan ciudades de plata, marfil y ébano como Anum Iril y Borealus, y mantienen un vínculo excepcional con la magia y el plano arcano.",
+    "DARK_ELF": "Elfos adaptados al mundo subterráneo, con visión aguda en la oscuridad y resistencia natural a venenos y enfermedades. Sus poderosas naciones subterráneas rivalizan con las ciudades-forja enanas y honran tradiciones que premian al más apto.",
+    "SYLVAN_ELF": "Elfos adaptados a bosques, junglas y entornos salvajes. Supervivientes natos entrenados desde la juventud con una percepción agudizada; se dice que un Elfo Silvano solo se deja ver cuando así lo decide.",
+    "OCEANIC_ELF": "Elfos adaptados a las costas e islas, unidos a las corrientes y al agua. Pueden contener la respiración durante largos periodos y ver con claridad en las profundidades.",
+    "ORC": "El representante predilecto de los Orcus: cuerpos robustos, colosales e intimidantes, con fuerza bruta sin igual y facilidad para canalizar energías espirituales y elementales. Una vez que un Orco entra en batalla, casi nada logra detenerlo.",
+    "TROLL": "Linaje Orcus más ágil y perceptivo. Aunque no igualan la fuerza bruta de un Orco, poseen un factor curativo acelerado sin comparación, sanando en horas heridas que a otros les tomarían días o semanas.",
+    "GOBLIN": "El linaje Orcus más pequeño y problemático, con una velocidad de manos comparable solo a su avaricia. Saben que un choque frontal es su peor opción, por lo que prefieren el engaño, las emboscadas y la astucia.",
+    "SAURIAN": "Junto con los Altos Elfos, una de las razas más antiguas del mundo, con instituciones, tradiciones y ciudades de piedra milenarias. Muchos los consideran la primera civilización conocida.",
+    "RATOSH": "Ferales de rasgos roedores que habitan el mundo subterráneo en gigantescas ciudades-cubil. Poseen un intelecto superior y fabrican herramientas y máquinas sin igual; solo su falta de centralización frena su dominio.",
+    "GALIK": "Ferales de rasgos y habilidades felinas, dotados de un talento nato para el equilibrio y las acrobacias. Armados con garras naturales y una fuerza envidiable, son rivales formidables."
   },
   "classes": {
     "WARRIOR": "Guerrero",

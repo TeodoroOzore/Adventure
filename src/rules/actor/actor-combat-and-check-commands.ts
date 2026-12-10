@@ -53,6 +53,9 @@ export function registerActorCombatAndVitalityCommands(registry: CommandRegistry
       ...(cmd.payload.chosenRacialAttributes !== undefined
         ? { chosenRacialAttributes: cmd.payload.chosenRacialAttributes }
         : {}),
+      ...(cmd.payload.chosenClassSkills !== undefined
+        ? { chosenClassSkills: cmd.payload.chosenClassSkills }
+        : {}),
       ...(cmd.payload.extraSkillProficiencies !== undefined
         ? { extraSkillProficiencies: cmd.payload.extraSkillProficiencies }
         : {}),

@@ -79,10 +79,30 @@ export function getRaceCategoryLabel(
   }
 }
 
+export function getRaceCategoryDescription(
+  category: RaceCategoryId,
+  locale: SupportedLocale = FALLBACK_LOCALE,
+): string {
+  switch (locale) {
+    case 'es':
+      return esCharacterDictionary.raceCategoryDescriptions[category];
+  }
+}
+
 export function getRaceLabel(raceId: RaceId, locale: SupportedLocale = FALLBACK_LOCALE): string {
   switch (locale) {
     case 'es':
       return esCharacterDictionary.races[raceId];
+  }
+}
+
+export function getRaceDescription(
+  raceId: RaceId,
+  locale: SupportedLocale = FALLBACK_LOCALE,
+): string {
+  switch (locale) {
+    case 'es':
+      return esCharacterDictionary.raceDescriptions[raceId];
   }
 }
 
