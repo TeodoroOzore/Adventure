@@ -50,6 +50,15 @@
       "number": "SG",
       "plural": "Instrumentos Bárdicos"
     },
+    "item.focus.bard_lute": { "gender": "M", "number": "SG", "plural": "Laúdes Bárdicos" },
+    "item.focus.bard_flute": { "gender": "F", "number": "SG", "plural": "Flautas Bárdicas" },
+    "item.focus.bard_lyre": { "gender": "F", "number": "SG", "plural": "Liras Bárdicas" },
+    "item.focus.bard_violin": { "gender": "M", "number": "SG", "plural": "Violines Bárdicos" },
+    "item.focus.bard_war_drum": {
+      "gender": "M",
+      "number": "SG",
+      "plural": "Tambores de Guerra Bárdicos"
+    },
     "item.armor.cloth_robes": { "gender": "F", "number": "SG", "plural": "Túnicas de Tela" },
     "item.armor.ritual_vestments": {
       "gender": "F",
@@ -61,6 +70,7 @@
       "number": "SG",
       "plural": "Atuendos de Disciplina"
     },
+    "item.armor.hide_tunic": { "gender": "F", "number": "SG", "plural": "Camisas de Piel" },
     "item.armor.warded_robes": { "gender": "F", "number": "SG", "plural": "Túnicas Resguardadas" },
     "item.armor.padded": { "gender": "F", "number": "SG", "plural": "Armaduras Acolchadas" },
     "item.armor.leather": { "gender": "F", "number": "SG", "plural": "Armaduras de Cuero" },
@@ -140,6 +150,25 @@
     "item.tool.climbing_rig": { "gender": "M", "number": "SG", "plural": "Aparejos de Escalada" },
     "item.tool.lantern": { "gender": "F", "number": "SG", "plural": "Linternas Sordas" },
     "item.tool.torch": { "gender": "F", "number": "SG", "plural": "Antorchas" },
+    "item.tool.armorer_tools": {
+      "gender": "F",
+      "number": "PL",
+      "plural": "Herramientas de Armero"
+    },
+    "item.tool.whetstone": { "gender": "F", "number": "SG", "plural": "Piedras de Afilar" },
+    "item.tool.tactical_map": { "gender": "M", "number": "SG", "plural": "Mapas Tácticos" },
+    "item.tool.disguise_kit": { "gender": "M", "number": "SG", "plural": "Estuches de Disfraz" },
+    "item.tool.forgery_kit": {
+      "gender": "M",
+      "number": "SG",
+      "plural": "Estuches de Falsificación"
+    },
+    "item.tool.hunting_skinning_knife": {
+      "gender": "M",
+      "number": "SG",
+      "plural": "Cuchillos de Campo y Caza"
+    },
+    "item.tool.runic_chisel": { "gender": "M", "number": "SG", "plural": "Cinceles Rúnicos" },
     "item.consumable.rations": { "gender": "F", "number": "PL", "plural": "Raciones de Viaje" },
     "item.consumable.waterskin": { "gender": "M", "number": "SG", "plural": "Odres de Agua" },
     "item.consumable.healing_tonic": {
@@ -173,7 +202,92 @@
       "gender": "M",
       "number": "SG",
       "plural": "Estuches de Munición"
-    }
+    },
+    "item.consumable.scrap_metal": {
+      "gender": "F",
+      "number": "SG",
+      "plural": "Chatarras de Acero"
+    },
+    "item.consumable.alchemical_reagents": {
+      "gender": "M",
+      "number": "PL",
+      "plural": "Reactivos Alquímicos"
+    },
+    "item.consumable.smoke_bomb": { "gender": "F", "number": "SG", "plural": "Bombas de Humo" },
+    "item.consumable.caltrops": { "gender": "M", "number": "PL", "plural": "Abrojos" },
+    "item.consumable.wax_impression_kit": {
+      "gender": "F",
+      "number": "SG",
+      "plural": "Ceras de Impresión"
+    },
+    "item.consumable.war_paint_crimson": {
+      "gender": "F",
+      "number": "SG",
+      "plural": "Pinturas de Guerra Carmesí"
+    },
+    "item.consumable.war_paint_cobalt": {
+      "gender": "F",
+      "number": "SG",
+      "plural": "Pinturas de Guerra Cobalto"
+    },
+    "item.consumable.war_paint_ochre": {
+      "gender": "F",
+      "number": "SG",
+      "plural": "Pinturas de Guerra Ocre"
+    },
+    "item.consumable.war_paint_ash": {
+      "gender": "F",
+      "number": "SG",
+      "plural": "Pinturas de Guerra Ceniza"
+    },
+    "item.consumable.war_paint_amber": {
+      "gender": "F",
+      "number": "SG",
+      "plural": "Pinturas de Guerra Ámbar"
+    },
+    "item.consumable.beast_trophy_remains": {
+      "gender": "M",
+      "number": "PL",
+      "plural": "Restos de Presa"
+    },
+    "item.consumable.beast_trophy_totem": {
+      "gender": "M",
+      "number": "SG",
+      "plural": "Trofeos de Caza"
+    },
+    "item.consumable.ritual_chalk": { "gender": "F", "number": "SG", "plural": "Tizas Rituales" },
+    "item.consumable.arcane_ink_vial": {
+      "gender": "F",
+      "number": "SG",
+      "plural": "Tintas Arcanas"
+    },
+    "item.consumable.blank_scroll": {
+      "gender": "M",
+      "number": "SG",
+      "plural": "Pergaminos en Blanco"
+    },
+    "item.consumable.liturgical_incense": {
+      "gender": "M",
+      "number": "SG",
+      "plural": "Inciensos Litúrgicos"
+    },
+    "item.consumable.holy_water_vial": {
+      "gender": "F",
+      "number": "SG",
+      "startsWithStressedA": true,
+      "plural": "Aguas Consagradas"
+    },
+    "item.consumable.runic_core_dust": {
+      "gender": "M",
+      "number": "SG",
+      "plural": "Polvos de Núcleo Rúnico"
+    },
+    "item.consumable.wild_herbs": {
+      "gender": "F",
+      "number": "PL",
+      "plural": "Hierbas Silvestres"
+    },
+    "item.consumable.beast_bait": { "gender": "M", "number": "SG", "plural": "Cebos de Bestias" }
   },
   "races": {
     "HUMAN": { "gender": "M", "number": "SG", "plural": "Humanos" },

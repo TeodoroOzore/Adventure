@@ -259,7 +259,9 @@ export function computeActorSheet(actor: ActorState): ComputedActorSheet {
     !workingConditions.some((c) => c.conditionId === 'PARALYZED');
 
   const hasInitiativeAdvantage =
-    progression.barbarianHasFeralInstinct || (actor.classId === 'ROGUE' && actor.level >= 13);
+    progression.barbarianHasFeralInstinct ||
+    (actor.classId === 'ROGUE' && actor.level >= 13) ||
+    actor.activeClassStates.barbarianWarPaintPattern === 'BESTIAL';
 
   const baseVision = raceDef.visionOverride ?? categoryDef.sharedVision;
   const effectiveVisionMode: VisionMode =
@@ -317,7 +319,8 @@ export function computeActorSheet(actor: ActorState): ComputedActorSheet {
       shamanOmenInitBonus +
       shamanTotemInitBonus +
       bardDuelistInitBonus +
-      coldBloodInitMod,
+      coldBloodInitMod +
+      actor.activeClassStates.prepInitiativeBonus,
     hasInitiativeAdvantage,
     cannotBeTargetedWithAdvantage,
     visionMode: effectiveVisionMode,
@@ -348,13 +351,17 @@ export function computeActorSheet(actor: ActorState): ComputedActorSheet {
     savingThrowModifiers,
     diseaseSaveBonus: raceDef.diseaseSaveBonus + paladinDauntlessBonus,
     poisonSaveBonus: raceDef.poisonSaveBonus + paladinDauntlessBonus,
-    mentalSaveBonus: categoryDef.mentalSaveBonus + paladinSacredFlameSaveBonus,
+    mentalSaveBonus:
+      categoryDef.mentalSaveBonus +
+      paladinSacredFlameSaveBonus +
+      (actor.activeClassStates.barbarianWarPaintPattern === 'ANCESTRAL' ? 2 : 0),
     charmSaveBonus: categoryDef.charmSaveBonus + bardCharmBonus + paladinSacredFlameSaveBonus,
     fearSaveBonus:
       categoryDef.fearSaveBonus +
       raceDef.fearSaveBonus +
       rangerFearBonus +
-      paladinSacredFlameSaveBonus,
+      paladinSacredFlameSaveBonus +
+      (actor.activeClassStates.paladinActiveAura === 'COURAGE' ? 2 : 0),
     bleedingSaveBonus: categoryDef.bleedingSaveBonus,
     climateAndExhaustionSaveBonus: raceDef.climateAndExhaustionSaveBonus + rangerClimateBonus,
     magicMentalSaveAdvantage: raceDef.magicMentalSaveAdvantage,

@@ -22,6 +22,29 @@ export const WARLOCK_INVOCATION_IDS = [
 ] as const;
 export type WarlockInvocationId = (typeof WARLOCK_INVOCATION_IDS)[number];
 
+export const WARLOCK_MAX_SIMULTANEOUS_INVOCATIONS = 4 as const;
+
+/**
+ * Computes active Warlock invocation slot capacity from current maximum Patron Favor.
+ * Breaking pact clauses can reduce max Favor down to 0-1, yielding 0 active slots.
+ * Hard cap is strictly 4 simultaneous invocations (always less than the 8-item catalog).
+ */
+export function getWarlockMaxActiveInvocationSlots(maxFavor: number): 0 | 1 | 2 | 3 | 4 {
+  if (maxFavor <= 1) {
+    return 0;
+  }
+  if (maxFavor <= 3) {
+    return 1;
+  }
+  if (maxFavor <= 5) {
+    return 2;
+  }
+  if (maxFavor <= 7) {
+    return 3;
+  }
+  return 4;
+}
+
 export function adjustWarlockPatronFavor(
   actor: ActorState,
   event: 'COMMUNION_RITUAL' | 'CLAUSE_FULFILLED' | 'CLAUSE_BREACHED' | 'HEXED_FOE_SLAIN',

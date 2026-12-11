@@ -84,6 +84,20 @@ export function aggregateEquippedEnchantmentsAndTotems(
       ? 1
       : 0;
 
+  const isBarbarianUnarmored =
+    actor.classId === 'BARBARIAN' &&
+    (equippedArmorForFootwork === undefined ||
+      equippedArmorForFootwork.armorWeightClass === 'CLOTHING' ||
+      equippedArmorForFootwork.armorWeightClass === null);
+  const barbarianWarPaintAcBonus = isBarbarianUnarmored
+    ? actor.activeClassStates.barbarianWarPaintAcBonus
+    : 0;
+  const warriorReinforcedArmorAcBonus =
+    actor.classId === 'WARRIOR' &&
+    (equippedArmorForFootwork !== undefined || equippedOffForFootwork?.category === 'SHIELD')
+      ? actor.activeClassStates.warriorReinforcedArmorBonus
+      : 0;
+
   const mysticAcModifiers =
     arcaneAegisBonus +
     mageAbjurationAcBonus +
@@ -92,7 +106,9 @@ export function aggregateEquippedEnchantmentsAndTotems(
     minorAspectAcBonus +
     shamanTotemAcBonus +
     bardDuelistFootworkAcBonus +
-    actor.activeClassStates.bardFlourishAcBonus;
+    actor.activeClassStates.bardFlourishAcBonus +
+    barbarianWarPaintAcBonus +
+    warriorReinforcedArmorAcBonus;
 
   let equipmentAttackAndDamageBonus = 0;
   let unarmedBracerAttackAndDamageBonus = 0;
@@ -194,6 +210,22 @@ export function computeActorResistancesAndImmunities(params: {
     ...equipmentGrantedResistances,
     ...shamanTotemResistances,
   ]);
+  if (actor.activeClassStates.barbarianWarPaintResistance !== null) {
+    const equippedArmor =
+      actor.equipment.armor !== null
+        ? actor.inventory.find((i) => i.instanceId === actor.equipment.armor)
+        : undefined;
+    if (
+      equippedArmor === undefined ||
+      equippedArmor.armorWeightClass === 'CLOTHING' ||
+      equippedArmor.armorWeightClass === null
+    ) {
+      resistancesSet.add(actor.activeClassStates.barbarianWarPaintResistance);
+    }
+  }
+  if (actor.activeClassStates.prepElementalResistance !== null) {
+    resistancesSet.add(actor.activeClassStates.prepElementalResistance);
+  }
   const immunitiesSet = new Set<DamageType>();
 
   if (actor.activeClassStates.furyActive) {

@@ -4,6 +4,7 @@ import { registerActorCommands } from './actor/actor-commands.js';
 import { registerHybridTechniqueCommands } from './classes/hybrid/hybrid-technique-runner.js';
 import { registerMartialTechniqueCommands } from './classes/martial/martial-technique-runner.js';
 import { registerMysticTechniqueCommands } from './classes/mystic/mystic-technique-runner.js';
+import { registerClassWorldActionCommands } from './classes/world-actions/class-world-action-registry.js';
 import { registerDiceCommands } from './dice/d20-resolution.js';
 
 /**
@@ -19,5 +20,6 @@ export function createRulesCommandRegistry() {
   registerMartialTechniqueCommands(registry);
   registerMysticTechniqueCommands(registry);
   registerHybridTechniqueCommands(registry);
+  registerClassWorldActionCommands(registry);
   return registry;
 }

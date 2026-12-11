@@ -15,7 +15,7 @@ export const SORCERER_CLASS: ClassDefinition = {
   weaponProficiencyRule: {
     categories: ['ARCANE_FOCUS_STAFF'],
     allowsMartialFinesseOrLight: false,
-    specificTemplateIds: ['DAGGER', 'LIGHT_CROSSBOW', 'QUARTERSTAFF'],
+    specificTemplateIds: ['DAGGER', 'QUARTERSTAFF'],
   },
   defaultWeaponMasteryTemplates: [],
   armorProficiencies: ['CLOTHING'],

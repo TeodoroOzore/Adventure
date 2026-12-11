@@ -59,6 +59,7 @@ export function createScaledEnemyActor(input: CreateEnemyArchetypeInput): ActorS
       CHA: 8,
     };
     const bow = instantiateItemTemplate('SHORTBOW', `${input.id}_wpn`);
+    const ammo = instantiateItemTemplate('AMMUNITION_PACK', `${input.id}_ammo`, 20);
     const armor = instantiateItemTemplate('LEATHER_ARMOR', `${input.id}_arm`);
 
     let enemy = createActor({
@@ -71,7 +72,7 @@ export function createScaledEnemyActor(input: CreateEnemyArchetypeInput): ActorS
       combatPosition: input.combatPosition ?? 'NEAR',
       baseAttributes: attrs,
       attributeMethod: 'STANDARD_ARRAY',
-      initialInventory: [bow, armor],
+      initialInventory: [bow, ammo, armor],
     });
     enemy = equipActorItem(enemy, bow.instanceId, 'mainHand');
     enemy = equipActorItem(enemy, armor.instanceId, 'armor');

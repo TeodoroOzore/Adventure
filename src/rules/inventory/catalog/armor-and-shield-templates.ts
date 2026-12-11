@@ -35,6 +35,16 @@ export const ARMOR_AND_SHIELD_TEMPLATES: Readonly<
     armorClassBase: 0,
     armorWeightClass: 'CLOTHING',
   }),
+  HIDE_TUNIC: makeGearChassis({
+    templateId: 'HIDE_TUNIC',
+    nameKey: 'item.armor.hide_tunic',
+    category: 'ARMOR',
+    equipSlot: 'armor',
+    loadPerBatch: 1,
+    materialId: 'CURED_LEATHER',
+    armorClassBase: 0,
+    armorWeightClass: 'CLOTHING',
+  }),
   WARDED_ROBES: makeGearChassis({
     templateId: 'WARDED_ROBES',
     nameKey: 'item.armor.warded_robes',

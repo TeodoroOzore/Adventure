@@ -9,6 +9,10 @@ import { computeActorSheet } from '../../rules/actor/actor-sheet.js';
 import { upsertConditionList } from '../../rules/actor/actor-types.js';
 import { resolveMartialStrikeRound } from '../../rules/classes/martial/martial-strike-round.js';
 import { isMonkMartialWeapon } from '../../rules/classes/martial/monk/monk-mechanics.js';
+import {
+  consumeTemplateFromInventory,
+  countTemplateInInventory,
+} from '../../rules/classes/world-actions/class-world-action-types.js';
 import { createAppliedCondition } from '../../rules/conditions/condition-catalog.js';
 import { evaluateWeaponAttackPositioning } from '../../rules/damage-and-weapons/combat-positioning.js';
 import { rollD20Check, rollDicePool } from '../../rules/dice/d20-resolution.js';
@@ -199,7 +203,18 @@ export function resolveCombatWeaponAttack(
       throw new CommandRejectedError('INVALID_COMMAND_PAYLOAD', 'error.combat.target_out_of_range');
     }
 
-    const strikeRes = resolveSingleWeaponStrike(rng, attacker, target, offHandWeapon, {
+    let offHandAttacker = attacker;
+    if (offProps.includes('RANGED')) {
+      if (countTemplateInInventory(attacker.inventory, 'AMMUNITION_PACK') < 1) {
+        throw new CommandRejectedError('ITEM_NOT_FOUND', 'error.combat.out_of_ammunition');
+      }
+      offHandAttacker = {
+        ...attacker,
+        inventory: consumeTemplateFromInventory(attacker.inventory, 'AMMUNITION_PACK', 1),
+      };
+    }
+
+    const strikeRes = resolveSingleWeaponStrike(rng, offHandAttacker, target, offHandWeapon, {
       causeKey: `combat.offhand:${attacker.id}`,
       sourceKey: 'combat.offhand_attack',
       currentClockSeconds,
@@ -226,7 +241,10 @@ export function resolveCombatWeaponAttack(
 
     return {
       encounter: nextEncounter,
-      updatedActors: { [targetId]: strikeRes.target },
+      updatedActors: {
+        ...(offHandAttacker !== attacker ? { [attackerId]: offHandAttacker } : {}),
+        [targetId]: strikeRes.target,
+      },
       checkResults: strikeRes.checkResults,
       damageDealt: strikeRes.damageDealt,
       healingDone: 0,
@@ -272,13 +290,27 @@ export function resolveCombatWeaponAttack(
         ? 'WARRIOR_SUNDERING_STRIKE'
         : undefined;
 
-  // If actor is hidden, grant advantage against this target via vexAdvantageTargetId
-  const preparedAttacker: ActorState = pAttacker.turnEconomy.isHidden
+  const requiresAmmunition = wProps.includes('RANGED');
+  if (requiresAmmunition && countTemplateInInventory(attacker.inventory, 'AMMUNITION_PACK') < 1) {
+    throw new CommandRejectedError('ITEM_NOT_FOUND', 'error.combat.out_of_ammunition');
+  }
+
+  // If actor is hidden or has prepared opening advantage, grant advantage against this target via vexAdvantageTargetId
+  const hasOpeningAdvantage =
+    pAttacker.turnEconomy.isHidden ||
+    attacker.activeClassStates.warriorFirstAttackAdvantage ||
+    attacker.activeClassStates.prepFirstAttackAdvantage;
+  const sharpenDamageBonus = attacker.activeClassStates.warriorSharpenDamageBonus;
+  let remainingPrepFirstHitDice = attacker.activeClassStates.prepFirstHitBonusDice;
+
+  const preparedAttacker: ActorState = hasOpeningAdvantage
     ? {
         ...attacker,
         activeClassStates: {
           ...attacker.activeClassStates,
           vexAdvantageTargetId: target.id,
+          warriorFirstAttackAdvantage: false,
+          prepFirstAttackAdvantage: false,
         },
       }
     : attacker;
@@ -305,6 +337,15 @@ export function resolveCombatWeaponAttack(
       : {}),
   });
 
+  let finalAttacker = roundRes.attacker;
+  if (requiresAmmunition) {
+    const ammoUsed = Math.max(1, roundRes.strikes.length);
+    finalAttacker = {
+      ...finalAttacker,
+      inventory: consumeTemplateFromInventory(finalAttacker.inventory, 'AMMUNITION_PACK', ammoUsed),
+    };
+  }
+
   let workingTarget: ActorState = {
     ...target,
     combatPosition: roundRes.nextTargetPosition,
@@ -316,8 +357,19 @@ export function resolveCombatWeaponAttack(
 
   for (const strike of roundRes.strikes) {
     checkResults.push(strike.attackRoll);
-    if (strike.damageDealt > 0 && workingTarget.vitality.lifeState !== 'DEAD') {
-      const dmgRes = applyDamageToActor(workingTarget, strike.damageDealt, {
+    let effectiveStrikeDamage = strike.damageDealt;
+    if (effectiveStrikeDamage > 0 && strike.attackRoll.succeeded) {
+      if (sharpenDamageBonus > 0) {
+        effectiveStrikeDamage += sharpenDamageBonus;
+      }
+      if (remainingPrepFirstHitDice > 0) {
+        const prepBonusRoll = rollDicePool(rng, { sides: 6, count: remainingPrepFirstHitDice });
+        effectiveStrikeDamage += prepBonusRoll.total;
+        remainingPrepFirstHitDice = 0;
+      }
+    }
+    if (effectiveStrikeDamage > 0 && workingTarget.vitality.lifeState !== 'DEAD') {
+      const dmgRes = applyDamageToActor(workingTarget, effectiveStrikeDamage, {
         damageType: strike.damageType,
         isCriticalHit: strike.isCriticalHit,
         causeKey: `combat.weapon:${attacker.id}`,
@@ -453,7 +505,16 @@ export function resolveCombatWeaponAttack(
     };
   }
 
-  updatedActorsMap[attackerId] = roundRes.attacker;
+  if (remainingPrepFirstHitDice !== finalAttacker.activeClassStates.prepFirstHitBonusDice) {
+    finalAttacker = {
+      ...finalAttacker,
+      activeClassStates: {
+        ...finalAttacker.activeClassStates,
+        prepFirstHitBonusDice: remainingPrepFirstHitDice,
+      },
+    };
+  }
+  updatedActorsMap[attackerId] = finalAttacker;
   updatedActorsMap[targetId] = workingTarget;
 
   return {

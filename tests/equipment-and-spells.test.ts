@@ -94,16 +94,16 @@ describe('3-Band Positioning, Family Weapon Masteries, 87 Item Chassis, Attuneme
   const stdMartialAttrs = { STR: 15, DEX: 14, CON: 13, INT: 10, WIS: 12, CHA: 8 } as const;
   const stdCasterAttrs = { STR: 8, DEX: 14, CON: 13, INT: 15, WIS: 12, CHA: 10 } as const;
 
-  it('defines all 88 base item chassis and 3-band/spell labels with 100% neutral Spanish coverage', () => {
+  it('defines all 121 base item chassis and 3-band/spell labels with 100% neutral Spanish coverage', () => {
     const allTemplates = Object.entries(BASE_ITEM_TEMPLATES);
-    expect(allTemplates.length).toBe(88);
+    expect(allTemplates.length).toBe(121);
 
     expect(allTemplates.filter(([, t]) => t.category === 'WEAPON').length).toBe(27);
-    expect(allTemplates.filter(([, t]) => t.category === 'FOCUS').length).toBe(5);
-    expect(allTemplates.filter(([, t]) => t.category === 'ARMOR').length).toBe(16);
+    expect(allTemplates.filter(([, t]) => t.category === 'FOCUS').length).toBe(10);
+    expect(allTemplates.filter(([, t]) => t.category === 'ARMOR').length).toBe(17);
     expect(allTemplates.filter(([, t]) => t.category === 'SHIELD').length).toBe(3);
-    expect(allTemplates.filter(([, t]) => t.category === 'TOOL').length).toBe(6);
-    expect(allTemplates.filter(([, t]) => t.category === 'CONSUMABLE').length).toBe(10);
+    expect(allTemplates.filter(([, t]) => t.category === 'TOOL').length).toBe(13);
+    expect(allTemplates.filter(([, t]) => t.category === 'CONSUMABLE').length).toBe(30);
 
     for (const [tplId, tpl] of allTemplates) {
       const esName = getItemTemplateName(tpl.nameKey, 'es');

@@ -78,6 +78,9 @@
     "chooseWeaponMasterySlot": "Elige maestría de arma [{step} de {total}]",
     "chooseInitialCantrip": "Elige un truco inicial (Rango 0) [{step} de {total}]",
     "chooseInitialSpell": "Elige un conjuro inicial de Rango 1 [{step} de {total}]",
+    "chooseStarterWeapons": "Elige tu conjunto inicial de armas",
+    "chooseStarterArmor": "Elige tu armadura inicial",
+    "chooseStarterInstrument": "Elige tu instrumento bárdico inicial",
     "chooseClassArchetype": "Arquetipo de clase",
     "archetypes": {
       "MARTIAL": "Marcial",

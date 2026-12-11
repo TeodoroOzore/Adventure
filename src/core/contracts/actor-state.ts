@@ -104,6 +104,19 @@ export interface ActiveRangerSnareTrap {
   readonly cunningEnhanced: boolean;
 }
 
+export const BARBARIAN_WAR_PAINT_PATTERNS = [
+  'NONE',
+  'TRIBAL',
+  'BERSERKER',
+  'BESTIAL',
+  'ANCESTRAL',
+  'PRIMORDIAL_ROOT',
+] as const;
+export type BarbarianWarPaintPatternId = (typeof BARBARIAN_WAR_PAINT_PATTERNS)[number];
+
+export const PALADIN_ACTIVE_AURAS = ['NONE', 'PRESENCE', 'COURAGE', 'ASHEN'] as const;
+export type PaladinActiveAuraId = (typeof PALADIN_ACTIVE_AURAS)[number];
+
 export interface ActorActiveClassStates {
   readonly furyActive: boolean;
   readonly recklessAssaultActive: boolean;
@@ -151,6 +164,26 @@ export interface ActorActiveClassStates {
   readonly rangerNaturalVeilAdvantage: boolean;
   readonly bardFlourishAcBonus: number;
   readonly pendingInspirationDieSides: 6 | 8 | 10 | 12 | null;
+  // Persistent out-of-combat class action & preparation states
+  readonly warriorSharpenTier: 0 | 1 | 2 | 3;
+  readonly warriorSharpenDamageBonus: number;
+  readonly warriorFirstAttackAdvantage: boolean;
+  readonly warriorReinforcedArmorBonus: number;
+  readonly barbarianWarPaintPattern: BarbarianWarPaintPatternId;
+  readonly barbarianWarPaintResistance: DamageType | null;
+  readonly barbarianWarPaintAcBonus: number;
+  readonly sorcererDoubleMagicCharges: number;
+  readonly paladinActiveAura: PaladinActiveAuraId;
+  readonly prepInitiativeBonus: number;
+  readonly prepFleeBonus: number;
+  readonly prepSocialBonus: number;
+  readonly prepFirstAttackAdvantage: boolean;
+  readonly prepFirstHitBonusDice: number;
+  readonly prepFirstSaveAdvantage: boolean;
+  readonly prepCampWardActive: boolean;
+  readonly prepElementalResistance: DamageType | null;
+  readonly rogueHiddenPocketsActive: boolean;
+  readonly rogueDisguiseActive: boolean;
 }
 
 export interface ActorState {

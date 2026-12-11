@@ -133,6 +133,8 @@ describe('Bloque 3.3 - Interactive CLI Flow, UX Polish, and 14-Class Combat Smok
       '1',
       // Rogue weapon masteries -> 1) Recomendadas
       '1',
+      // Rogue starter weapon package -> 1) Estoque + Daga
+      '1',
       // Active session -> 1) Ver ficha -> 1) Resumen, 2) 18 Habilidades, 3) Capacidades, 4) Volver
       '1',
       '1',
@@ -141,10 +143,10 @@ describe('Bloque 3.3 - Interactive CLI Flow, UX Polish, and 14-Class Combat Smok
       '4',
       // Active session -> 2) Diario del aventurero
       '2',
-      // Active session -> 3) Acciones de clase -> 3) Preparar venenos (bloqueada en Lv1!)
+      // Active session -> 3) Acciones de clase -> 7) Preparar veneno (bloqueada en Lv1!)
       '3',
-      '3',
-      // Active session -> 3) Acciones de clase -> 1) Reconocer rutas de escape (disponible Lv1)
+      '7',
+      // Active session -> 3) Acciones de clase -> 1) Estudiar vias de escape (disponible Lv1)
       '3',
       '1',
       // Active session -> 4) Inventario -> 2) Sintonizar (ninguno requiere)
@@ -170,7 +172,7 @@ describe('Bloque 3.3 - Interactive CLI Flow, UX Polish, and 14-Class Combat Smok
     expect(fullTranscript).toContain('Apoyas tu vaso sobre la madera gastada de la taberna');
     expect(fullTranscript).toContain('Kazgarath');
     expect(fullTranscript).toContain('Conocimiento Arcano (Inteligencia)');
-    expect(fullTranscript).toContain('Espada Corta');
+    expect(fullTranscript).toContain('Estoque');
     expect(fullTranscript).toContain('No cumples todavía el requisito para esta acción');
     expect(fullTranscript).toContain('Acción de clase:');
     expect(fullTranscript).toContain('EQUIPO EQUIPADO:');
@@ -202,6 +204,9 @@ describe('Bloque 3.3 - Interactive CLI Flow, UX Polish, and 14-Class Combat Smok
       '1',
       '1',
       // Warrior weapon masteries -> 1) Recomendadas
+      '1',
+      // Warrior starter weapons -> 1) Espada Larga + Escudo, starter armor -> 1) Cota de Malla
+      '1',
       '1',
       '7', // Guardar y volver al menu principal
       '5', // Salir
@@ -246,6 +251,8 @@ describe('Bloque 3.3 - Interactive CLI Flow, UX Polish, and 14-Class Combat Smok
       '1',
       '1',
       '1',
+      '1',
+      // Mage starter weapon package -> 1) Baston + Grimorio
       '1',
       // Active session -> 1) Ver ficha -> 3) Capacidades y conjuros -> 4) Volver
       '1',

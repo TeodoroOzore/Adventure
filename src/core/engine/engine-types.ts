@@ -170,6 +170,14 @@ export interface CombatReactionPromptedEvent {
   readonly optionIds: readonly CombatReactionOptionId[];
 }
 
+export interface ClassWorldActionResolvedEvent {
+  readonly type: 'CLASS_WORLD_ACTION_RESOLVED';
+  readonly actorId: string;
+  readonly actionId: string;
+  readonly effectSummaryKey: string;
+  readonly effectParams?: Readonly<Record<string, string | number>>;
+}
+
 export interface CommandRejectedEvent {
   readonly type: 'COMMAND_REJECTED';
   readonly commandType: string;
@@ -189,6 +197,7 @@ export type GameEvent =
   | ActorDiedPermanentlyEvent
   | CombatActionResolvedEvent
   | CombatReactionPromptedEvent
+  | ClassWorldActionResolvedEvent
   | CommandRejectedEvent;
 
 export interface GameCommand<

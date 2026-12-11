@@ -140,6 +140,7 @@ function buildSkeletonHeroWithBaseGear(
     CHA: 8,
   };
   const bow = instantiateItemTemplate('LONGBOW', `${id}_bow`);
+  const ammo = instantiateItemTemplate('AMMUNITION_PACK', `${id}_ammo`, 40);
   const armor = instantiateItemTemplate('LEATHER_ARMOR', `${id}_armor`);
   let hero = createActor({
     id,
@@ -152,7 +153,7 @@ function buildSkeletonHeroWithBaseGear(
     baseAttributes: attrs,
     attributeMethod: 'STANDARD_ARRAY',
     weaponMasteries: ['LONGBOW'],
-    initialInventory: [bow, armor],
+    initialInventory: [bow, ammo, armor],
   });
   hero = equipActorItem(hero, bow.instanceId, 'mainHand');
   hero = equipActorItem(hero, armor.instanceId, 'armor');

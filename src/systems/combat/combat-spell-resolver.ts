@@ -112,183 +112,202 @@ export function resolveCombatSpellCast(
     };
   }
 
+  const doubleMagicTriggered =
+    workingCaster.classId === 'SORCERER' &&
+    workingCaster.activeClassStates.sorcererDoubleMagicCharges > 0;
+  if (doubleMagicTriggered) {
+    workingCaster = {
+      ...workingCaster,
+      activeClassStates: {
+        ...workingCaster.activeClassStates,
+        sorcererDoubleMagicCharges: workingCaster.activeClassStates.sorcererDoubleMagicCharges - 1,
+      },
+    };
+  }
+
   const updatedActors: Record<string, ActorState> = { [casterId]: workingCaster };
   const checkResults: D20CheckResult[] = [];
   let totalDamageDealt = 0;
   let totalHealingDone = 0;
 
   const casterSheet = computeActorSheet(workingCaster);
-  const target = updatedActors[resolvedTargetId] ?? actors[resolvedTargetId];
+  const castRepetitions = doubleMagicTriggered ? 2 : 1;
 
-  const hasMagnitudeRoll = castRes.effectiveDiceCount > 0 && castRes.effectiveDieSides !== null;
-  let rawMagnitude = 0;
-  if (hasMagnitudeRoll && castRes.effectiveDieSides !== null) {
-    const dicePool = rollDicePool(rng, {
-      sides: castRes.effectiveDieSides,
-      count: castRes.effectiveDiceCount,
-    });
-    const rolledBase =
-      castRes.overchannelMaximized || castRes.healingMaximized
-        ? castRes.effectiveDiceCount * castRes.effectiveDieSides
-        : dicePool.total;
-    rawMagnitude = Math.max(0, rolledBase + castRes.effectiveFlatBonus);
-  } else if (castRes.effectiveFlatBonus > 0) {
-    rawMagnitude = castRes.effectiveFlatBonus;
-  }
+  for (let rep = 0; rep < castRepetitions; rep += 1) {
+    const target = updatedActors[resolvedTargetId] ?? actors[resolvedTargetId];
 
-  if (target !== undefined) {
-    if (castRes.spell.healsHp) {
-      if (rawMagnitude > 0 && target.vitality.lifeState !== 'DEAD') {
-        const healed = healActor(target, rawMagnitude);
-        updatedActors[target.id] = healed;
-        totalHealingDone = rawMagnitude;
-      }
-    } else if (
-      target.vitality.lifeState === 'ALIVE' &&
-      target.id !== casterId &&
-      (rawMagnitude > 0 || castRes.effectiveInflictsConditionId !== null)
-    ) {
-      const isAreaSpell =
-        castRes.spell.areaPattern !== 'SINGLE' && castRes.spell.areaPattern !== 'REPOSITION';
-      const affectedTargets: ActorState[] = isAreaSpell
-        ? Object.values(encounter.participants)
-            .filter((p) => {
-              if (p.side === pCaster.side) {
-                return false;
-              }
-              const cand = updatedActors[p.actorId] ?? actors[p.actorId];
-              if (cand === undefined || cand.vitality.lifeState !== 'ALIVE') {
-                return false;
-              }
-              return (
-                castRes.spell.rangeMode === 'ALL_BANDS' ||
-                cand.combatPosition === target.combatPosition
-              );
-            })
-            .map((p) => updatedActors[p.actorId] ?? actors[p.actorId])
-            .filter((a): a is ActorState => a !== undefined)
-        : [target];
+    const hasMagnitudeRoll = castRes.effectiveDiceCount > 0 && castRes.effectiveDieSides !== null;
+    let rawMagnitude = 0;
+    if (hasMagnitudeRoll && castRes.effectiveDieSides !== null) {
+      const dicePool = rollDicePool(rng, {
+        sides: castRes.effectiveDieSides,
+        count: castRes.effectiveDiceCount,
+      });
+      const rolledBase =
+        castRes.overchannelMaximized || castRes.healingMaximized
+          ? castRes.effectiveDiceCount * castRes.effectiveDieSides
+          : dicePool.total;
+      rawMagnitude = Math.max(0, rolledBase + castRes.effectiveFlatBonus);
+    } else if (castRes.effectiveFlatBonus > 0) {
+      rawMagnitude = castRes.effectiveFlatBonus;
+    }
 
-      for (const curTarget of affectedTargets) {
-        const targetSheet = computeActorSheet(curTarget);
-        const pTarget = encounter.participants[curTarget.id];
-        let finalRawDamage = rawMagnitude;
-        let hitConfirmed = true;
-        let conditionApplies = true;
-        let isCrit = false;
+    if (target !== undefined) {
+      if (castRes.spell.healsHp) {
+        if (rawMagnitude > 0 && target.vitality.lifeState !== 'DEAD') {
+          const healed = healActor(target, rawMagnitude);
+          updatedActors[target.id] = healed;
+          totalHealingDone += rawMagnitude;
+        }
+      } else if (
+        target.vitality.lifeState === 'ALIVE' &&
+        target.id !== casterId &&
+        (rawMagnitude > 0 || castRes.effectiveInflictsConditionId !== null)
+      ) {
+        const isAreaSpell =
+          castRes.spell.areaPattern !== 'SINGLE' && castRes.spell.areaPattern !== 'REPOSITION';
+        const affectedTargets: ActorState[] = isAreaSpell
+          ? Object.values(encounter.participants)
+              .filter((p) => {
+                if (p.side === pCaster.side) {
+                  return false;
+                }
+                const cand = updatedActors[p.actorId] ?? actors[p.actorId];
+                if (cand === undefined || cand.vitality.lifeState !== 'ALIVE') {
+                  return false;
+                }
+                return (
+                  castRes.spell.rangeMode === 'ALL_BANDS' ||
+                  cand.combatPosition === target.combatPosition
+                );
+              })
+              .map((p) => updatedActors[p.actorId] ?? actors[p.actorId])
+              .filter((a): a is ActorState => a !== undefined)
+          : [target];
 
-        if (castRes.spell.resolutionMode === 'SPELL_ATTACK') {
-          const rangedInMelee =
-            (castRes.spell.rangeMode === 'SHORT_NEAR' || castRes.spell.rangeMode === 'LONG_FAR') &&
-            workingCaster.combatPosition === 'MELEE' &&
-            hasAliveHostileInBand(encounter, actors, pCaster.side, 'MELEE');
+        for (const curTarget of affectedTargets) {
+          const targetSheet = computeActorSheet(curTarget);
+          const pTarget = encounter.participants[curTarget.id];
+          let finalRawDamage = rawMagnitude;
+          let hitConfirmed = true;
+          let conditionApplies = true;
+          let isCrit = false;
 
-          const atkRoll = rollD20Check(rng, {
-            category: 'ATTACK_ROLL',
-            modifiers: [
-              { sourceKey: 'sheet.spell_attack', value: casterSheet.spellAttackBonus ?? 0 },
-            ],
-            advantageSources:
-              (castRes.grantsSpellAttackAdvantage ? 1 : 0) + (pCaster.turnEconomy.isHidden ? 1 : 0),
-            disadvantageSources:
-              (rangedInMelee ? 1 : 0) + (pTarget?.turnEconomy.isDodging === true ? 1 : 0),
-            targetDcOrAc: targetSheet.armorClass,
-          });
-          checkResults.push(atkRoll);
-          if (atkRoll.outcome === 'FAILURE' || atkRoll.outcome === 'CRITICAL_FAILURE') {
-            hitConfirmed = false;
-            conditionApplies = false;
-          } else if (
-            atkRoll.outcome === 'CRITICAL_SUCCESS' &&
-            hasMagnitudeRoll &&
-            castRes.effectiveDieSides !== null
-          ) {
-            isCrit = true;
-            const extraCrit = rollDicePool(rng, {
-              sides: castRes.effectiveDieSides,
-              count: castRes.effectiveDiceCount,
+          if (castRes.spell.resolutionMode === 'SPELL_ATTACK') {
+            const rangedInMelee =
+              (castRes.spell.rangeMode === 'SHORT_NEAR' ||
+                castRes.spell.rangeMode === 'LONG_FAR') &&
+              workingCaster.combatPosition === 'MELEE' &&
+              hasAliveHostileInBand(encounter, actors, pCaster.side, 'MELEE');
+
+            const atkRoll = rollD20Check(rng, {
+              category: 'ATTACK_ROLL',
+              modifiers: [
+                { sourceKey: 'sheet.spell_attack', value: casterSheet.spellAttackBonus ?? 0 },
+              ],
+              advantageSources:
+                (castRes.grantsSpellAttackAdvantage ? 1 : 0) +
+                (pCaster.turnEconomy.isHidden ? 1 : 0),
+              disadvantageSources:
+                (rangedInMelee ? 1 : 0) + (pTarget?.turnEconomy.isDodging === true ? 1 : 0),
+              targetDcOrAc: targetSheet.armorClass,
             });
-            finalRawDamage += extraCrit.total;
-          }
-        } else if (
-          castRes.spell.resolutionMode === 'SAVING_THROW' &&
-          castRes.spell.savingThrowAbility !== null
-        ) {
-          const saveAbility = castRes.spell.savingThrowAbility;
-          const dc = (casterSheet.spellSaveDc ?? 10) + castRes.totalBonusSpellDc;
-          const saveRoll = rollD20Check(rng, {
-            category: 'SAVING_THROW',
-            modifiers: [
-              {
-                sourceKey: `sheet.save.${saveAbility.toLowerCase()}`,
-                value: targetSheet.savingThrowModifiers[saveAbility],
-              },
-            ],
-            disadvantageSources: castRes.imposesHeightenedSaveDisadvantage ? 1 : 0,
-            targetDcOrAc: dc,
-          });
-          checkResults.push(saveRoll);
-          const succeeded =
-            saveRoll.outcome === 'SUCCESS' || saveRoll.outcome === 'CRITICAL_SUCCESS';
-          if (succeeded) {
-            conditionApplies = false;
-            if (saveAbility === 'DEX' && targetSheet.progression.hasEvasion) {
-              finalRawDamage = 0;
+            checkResults.push(atkRoll);
+            if (atkRoll.outcome === 'FAILURE' || atkRoll.outcome === 'CRITICAL_FAILURE') {
               hitConfirmed = false;
-            } else {
+              conditionApplies = false;
+            } else if (
+              atkRoll.outcome === 'CRITICAL_SUCCESS' &&
+              hasMagnitudeRoll &&
+              castRes.effectiveDieSides !== null
+            ) {
+              isCrit = true;
+              const extraCrit = rollDicePool(rng, {
+                sides: castRes.effectiveDieSides,
+                count: castRes.effectiveDiceCount,
+              });
+              finalRawDamage += extraCrit.total;
+            }
+          } else if (
+            castRes.spell.resolutionMode === 'SAVING_THROW' &&
+            castRes.spell.savingThrowAbility !== null
+          ) {
+            const saveAbility = castRes.spell.savingThrowAbility;
+            const dc = (casterSheet.spellSaveDc ?? 10) + castRes.totalBonusSpellDc;
+            const saveRoll = rollD20Check(rng, {
+              category: 'SAVING_THROW',
+              modifiers: [
+                {
+                  sourceKey: `sheet.save.${saveAbility.toLowerCase()}`,
+                  value: targetSheet.savingThrowModifiers[saveAbility],
+                },
+              ],
+              disadvantageSources: castRes.imposesHeightenedSaveDisadvantage ? 1 : 0,
+              targetDcOrAc: dc,
+            });
+            checkResults.push(saveRoll);
+            const succeeded =
+              saveRoll.outcome === 'SUCCESS' || saveRoll.outcome === 'CRITICAL_SUCCESS';
+            if (succeeded) {
+              conditionApplies = false;
+              if (saveAbility === 'DEX' && targetSheet.progression.hasEvasion) {
+                finalRawDamage = 0;
+                hitConfirmed = false;
+              } else {
+                finalRawDamage = Math.floor(finalRawDamage / 2);
+              }
+            } else if (saveAbility === 'DEX' && targetSheet.progression.hasEvasion) {
               finalRawDamage = Math.floor(finalRawDamage / 2);
             }
-          } else if (saveAbility === 'DEX' && targetSheet.progression.hasEvasion) {
-            finalRawDamage = Math.floor(finalRawDamage / 2);
           }
-        }
 
-        let nextTarget = curTarget;
-        let mutated = false;
+          let nextTarget = curTarget;
+          let mutated = false;
 
-        if (hitConfirmed && finalRawDamage > 0) {
-          const dmgRes = applyDamageToActor(nextTarget, finalRawDamage, {
-            ...(castRes.effectiveDamageType !== null
-              ? { damageType: castRes.effectiveDamageType }
-              : {}),
-            isCriticalHit: isCrit,
-            causeKey: `combat.spell:${spellId}`,
-            currentClockSeconds,
-            rng,
-          });
-          nextTarget = dmgRes.actor;
-          mutated = true;
-          totalDamageDealt += dmgRes.effectiveDamage;
+          if (hitConfirmed && finalRawDamage > 0) {
+            const dmgRes = applyDamageToActor(nextTarget, finalRawDamage, {
+              ...(castRes.effectiveDamageType !== null
+                ? { damageType: castRes.effectiveDamageType }
+                : {}),
+              isCriticalHit: isCrit,
+              causeKey: `combat.spell:${spellId}`,
+              currentClockSeconds,
+              rng,
+            });
+            nextTarget = dmgRes.actor;
+            mutated = true;
+            totalDamageDealt += dmgRes.effectiveDamage;
+            if (
+              dmgRes.concentrationCheckResult !== null &&
+              dmgRes.concentrationCheckResult !== undefined
+            ) {
+              checkResults.push(dmgRes.concentrationCheckResult);
+            }
+          }
+
           if (
-            dmgRes.concentrationCheckResult !== null &&
-            dmgRes.concentrationCheckResult !== undefined
+            conditionApplies &&
+            castRes.effectiveInflictsConditionId !== null &&
+            nextTarget.vitality.lifeState === 'ALIVE'
           ) {
-            checkResults.push(dmgRes.concentrationCheckResult);
+            nextTarget = {
+              ...nextTarget,
+              conditions: upsertConditionList(
+                nextTarget.conditions,
+                createAppliedCondition({
+                  conditionId: castRes.effectiveInflictsConditionId,
+                  severity: 1,
+                  sourceKey: `spell:${spellId}`,
+                  saveDc: (casterSheet.spellSaveDc ?? 12) + castRes.totalBonusSpellDc,
+                }),
+              ),
+            };
+            mutated = true;
           }
-        }
 
-        if (
-          conditionApplies &&
-          castRes.effectiveInflictsConditionId !== null &&
-          nextTarget.vitality.lifeState === 'ALIVE'
-        ) {
-          nextTarget = {
-            ...nextTarget,
-            conditions: upsertConditionList(
-              nextTarget.conditions,
-              createAppliedCondition({
-                conditionId: castRes.effectiveInflictsConditionId,
-                severity: 1,
-                sourceKey: `spell:${spellId}`,
-                saveDc: (casterSheet.spellSaveDc ?? 12) + castRes.totalBonusSpellDc,
-              }),
-            ),
-          };
-          mutated = true;
-        }
-
-        if (mutated) {
-          updatedActors[curTarget.id] = nextTarget;
+          if (mutated) {
+            updatedActors[curTarget.id] = nextTarget;
+          }
         }
       }
     }

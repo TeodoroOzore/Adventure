@@ -1,4 +1,8 @@
-import type { ArmorWeightClass, InventoryItem } from '../../../core/contracts/combat-and-items.js';
+import type {
+  ArmorWeightClass,
+  FocusSubtype,
+  InventoryItem,
+} from '../../../core/contracts/combat-and-items.js';
 
 export function makeWeaponChassis(
   def: Pick<
@@ -57,6 +61,7 @@ export function makeGearChassis(
     readonly armorWeightClass?: ArmorWeightClass | null;
     readonly shieldAcBonus?: number;
     readonly weaponCategory?: InventoryItem['weaponCategory'];
+    readonly focusSubtype?: FocusSubtype | null;
   },
 ): Omit<InventoryItem, 'instanceId'> {
   return {
@@ -67,6 +72,7 @@ export function makeGearChassis(
     requiresAttunement: false,
     enchantmentBonuses: null,
     category: def.category,
+    ...(def.focusSubtype !== undefined ? { focusSubtype: def.focusSubtype } : {}),
     quantity: def.quantity ?? 1,
     unitsPerLoadBatch: def.unitsPerLoadBatch ?? 1,
     loadPerBatch: def.loadPerBatch,

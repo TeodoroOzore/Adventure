@@ -15,7 +15,6 @@ import {
   type RaceCategoryId,
   type RaceId,
 } from '../core/contracts/ancestries-and-classes.js';
-import type { EquipmentSlot, InventoryItem } from '../core/contracts/combat-and-items.js';
 import type { SupportedLocale } from '../core/core-boundary.js';
 import { type CommandRegistry, dispatchCommand } from '../core/engine/command-bus.js';
 import type { GameState } from '../core/engine/engine-types.js';
@@ -31,6 +30,7 @@ import {
   getSkillLabel,
   getWeaponMasteryLabel,
 } from '../i18n/character-labels.js';
+import { getStarterPackageLabel } from '../i18n/class-actions-labels.js';
 import { formatCliText, getCliDictionary } from '../i18n/cli-labels.js';
 import {
   getItemTemplateName,
@@ -72,7 +72,12 @@ import {
 } from '../rules/classes/class-registry.js';
 import { isWeaponProficientForClass } from '../rules/damage-and-weapons/weapon-mastery-and-mitigation.js';
 import { WEAPON_AND_FOCUS_TEMPLATES } from '../rules/inventory/catalog/weapon-and-focus-templates.js';
-import { instantiateItemTemplate } from '../rules/inventory/item-catalog.js';
+import { BASE_ITEM_TEMPLATES } from '../rules/inventory/item-catalog.js';
+import {
+  type BuiltStarterLoadout,
+  buildClassStarterLoadout,
+  getClassStarterEquipmentSpec,
+} from '../rules/inventory/starter-equipment-catalog.js';
 import { listSpellsForClass } from '../rules/spells/spell-catalog.js';
 import {
   BACK_SENTINEL,
@@ -121,67 +126,65 @@ export interface CreatedSessionResult {
   readonly openingNarrative: string;
 }
 
-function buildStarterEquipmentForClass(
+async function selectStarterEquipmentInteractively(
+  io: CliTransport,
   classId: ClassId,
   actorId: string,
-): {
-  readonly items: readonly InventoryItem[];
-  readonly equipPlan: readonly { readonly instanceId: string; readonly slot: EquipmentSlot }[];
-} {
-  const tonic = instantiateItemTemplate('HEALING_TONIC', `${actorId}_tonic`, 2);
-  const rations = instantiateItemTemplate('RATIONS', `${actorId}_rations`, 5);
-  const waterskin = instantiateItemTemplate('WATERSKIN', `${actorId}_water`, 1);
+  locale: SupportedLocale,
+): Promise<BuiltStarterLoadout> {
+  const dict = getCliDictionary(locale);
+  const spec = getClassStarterEquipmentSpec(classId);
 
-  const weaponKeyByClass: Readonly<Record<ClassId, string>> = {
-    WARRIOR: 'LONGSWORD',
-    ROGUE: 'SHORTSWORD',
-    MONK: 'QUARTERSTAFF',
-    BARBARIAN: 'BATTLEAXE',
-    MAGE: 'QUARTERSTAFF',
-    PRIEST: 'MACE',
-    SORCERER: 'DAGGER',
-    WARLOCK: 'DAGGER',
-    SUMMONER: 'QUARTERSTAFF',
-    DRUID: 'SICKLE',
-    PALADIN: 'LONGSWORD',
-    RANGER: 'SHORTBOW',
-    SHAMAN: 'SPEAR',
-    BARD: 'RAPIER',
-  };
-
-  const armorKeyByClass: Readonly<Record<ClassId, string>> = {
-    WARRIOR: 'CHAINMAIL',
-    ROGUE: 'LEATHER_ARMOR',
-    MONK: 'DISCIPLINE_GARB',
-    BARBARIAN: 'HIDE_ARMOR',
-    MAGE: 'CLOTH_ROBES',
-    PRIEST: 'SCALE_MAIL',
-    SORCERER: 'CLOTH_ROBES',
-    WARLOCK: 'LEATHER_ARMOR',
-    SUMMONER: 'CLOTH_ROBES',
-    DRUID: 'LEATHER_ARMOR',
-    PALADIN: 'CHAINMAIL',
-    RANGER: 'LEATHER_ARMOR',
-    SHAMAN: 'HIDE_ARMOR',
-    BARD: 'LEATHER_ARMOR',
-  };
-
-  const mainWeapon = instantiateItemTemplate(weaponKeyByClass[classId], `${actorId}_main_wpn`);
-  const armor = instantiateItemTemplate(armorKeyByClass[classId], `${actorId}_armor`);
-
-  const items: InventoryItem[] = [mainWeapon, armor, tonic, rations, waterskin];
-  const equipPlan: Array<{ readonly instanceId: string; readonly slot: EquipmentSlot }> = [
-    { instanceId: mainWeapon.instanceId, slot: 'mainHand' },
-    { instanceId: armor.instanceId, slot: 'armor' },
-  ];
-
-  if (classId === 'WARRIOR' || classId === 'PALADIN' || classId === 'PRIEST') {
-    const shield = instantiateItemTemplate('WOODEN_SHIELD', `${actorId}_shield`);
-    items.push(shield);
-    equipPlan.push({ instanceId: shield.instanceId, slot: 'offHand' });
+  let weaponPackageId = spec.weaponPackages[0]?.id;
+  if (spec.weaponPackages.length > 1) {
+    weaponPackageId = await promptNumberedChoice(
+      io,
+      dict.creation.chooseStarterWeapons,
+      spec.weaponPackages.map((pkg) => ({
+        value: pkg.id,
+        label: getStarterPackageLabel(pkg.labelKey, locale),
+      })),
+      locale,
+    );
   }
 
-  return { items, equipPlan };
+  let armorTemplateId = spec.armorOptions[0];
+  if (spec.armorOptions.length > 1) {
+    armorTemplateId = await promptNumberedChoice(
+      io,
+      dict.creation.chooseStarterArmor,
+      spec.armorOptions.map((tplId) => {
+        const tpl = BASE_ITEM_TEMPLATES[tplId];
+        return {
+          value: tplId,
+          label: tpl !== undefined ? getItemTemplateName(tpl.nameKey, locale) : tplId,
+        };
+      }),
+      locale,
+    );
+  }
+
+  let instrumentTemplateId = spec.instrumentOptions?.[0];
+  if (spec.instrumentOptions !== undefined && spec.instrumentOptions.length > 1) {
+    instrumentTemplateId = await promptNumberedChoice(
+      io,
+      dict.creation.chooseStarterInstrument,
+      spec.instrumentOptions.map((tplId) => {
+        const tpl = BASE_ITEM_TEMPLATES[tplId];
+        return {
+          value: tplId,
+          label: tpl !== undefined ? getItemTemplateName(tpl.nameKey, locale) : tplId,
+        };
+      }),
+      locale,
+    );
+  }
+
+  return buildClassStarterLoadout(classId, actorId, {
+    ...(weaponPackageId !== undefined ? { weaponPackageId } : {}),
+    ...(armorTemplateId !== undefined ? { armorTemplateId } : {}),
+    ...(instrumentTemplateId !== undefined ? { instrumentTemplateId } : {}),
+  });
 }
 
 function formatRaceBonusSummary(raceId: RaceId, locale: SupportedLocale): string {
@@ -908,7 +911,7 @@ export async function runCharacterCreationWizard(
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '')
     .slice(0, 8)}`;
-  const starterGear = buildStarterEquipmentForClass(classId, actorId);
+  const starterGear = await selectStarterEquipmentInteractively(io, classId, actorId, locale);
 
   const startHour = START_HOUR_BY_PRESET[startTimePreset];
   let state = createInitialGameState({

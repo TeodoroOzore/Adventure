@@ -81,6 +81,9 @@ export const ITEM_CATEGORIES = [
 ] as const;
 export type ItemCategory = (typeof ITEM_CATEGORIES)[number];
 
+export const FOCUS_SUBTYPES = ['ARCANE', 'RELIQUARY', 'TOTEMIC', 'BARDIC_INSTRUMENT'] as const;
+export type FocusSubtype = (typeof FOCUS_SUBTYPES)[number];
+
 export const ITEM_RARITY_TIERS = ['BASE', 'ADVANCED', 'MAGIC', 'EPIC', 'LEGENDARY'] as const;
 export type ItemRarityTier = (typeof ITEM_RARITY_TIERS)[number];
 
@@ -147,6 +150,7 @@ export interface InventoryItem {
   readonly requiresAttunement?: boolean;
   readonly enchantmentBonuses?: ItemEnchantmentBonuses | null;
   readonly category: ItemCategory;
+  readonly focusSubtype?: FocusSubtype | null;
   readonly quantity: number;
   readonly unitsPerLoadBatch: number;
   readonly loadPerBatch: number;

@@ -292,9 +292,15 @@ export function resolveCombatTacticalRetreat(
   const hasDisadvantage =
     actor.combatPosition === 'MELEE' && hostileInSameBand && !pActor.turnEconomy.hasDisengaged;
 
+  const fleePrepBonus = actor.activeClassStates.prepFleeBonus;
   const retreatCheck = rollD20Check(rng, {
     category: 'SKILL_CHECK',
-    modifiers: [{ sourceKey: 'combat.retreat_evasion', value: bestSkillMod }],
+    modifiers: [
+      { sourceKey: 'combat.retreat_evasion', value: bestSkillMod },
+      ...(fleePrepBonus > 0
+        ? [{ sourceKey: 'class_action.escape_routes', value: fleePrepBonus }]
+        : []),
+    ],
     advantageSources: hasAdvantage ? 1 : 0,
     disadvantageSources: hasDisadvantage ? 1 : 0,
     targetDcOrAc: dc,

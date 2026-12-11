@@ -70,6 +70,7 @@
     "invalid_action_override": "La modificacion de categoria de accion no coincide con la tecnica.",
     "unauthorized_action_override": "El personaje no cumple los requisitos para cambiar el costo de accion de esta tecnica.",
     "item_not_consumable": "El objeto seleccionado no es un consumible.",
-    "item_not_usable_in_combat": "Este consumible no puede utilizarse durante el combate."
+    "item_not_usable_in_combat": "Este consumible no puede utilizarse durante el combate.",
+    "out_of_ammunition": "No tienes municion disponible para disparar esta arma."
   }
 }

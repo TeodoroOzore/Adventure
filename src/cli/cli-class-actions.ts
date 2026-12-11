@@ -1,265 +1,204 @@
-import type { SkillId } from '../core/contracts/abilities-and-skills.js';
-import type { ActorState } from '../core/contracts/actor-state.js';
-import type { ClassId } from '../core/contracts/ancestries-and-classes.js';
+import type { ActorState, PaladinActiveAuraId } from '../core/contracts/actor-state.js';
+import type {
+  PaladinFlameStance,
+  SorcererNaturalElement,
+} from '../core/contracts/ancestries-and-classes.js';
 import type { SupportedLocale } from '../core/core-boundary.js';
 import { type CommandRegistry, dispatchCommand } from '../core/engine/command-bus.js';
-import type { DiceCheckRolledEvent, GameEvent, GameState } from '../core/engine/engine-types.js';
-import { formatCliText, getCliDictionary } from '../i18n/cli-labels.js';
-import { getSpellName } from '../i18n/items-and-spells-labels.js';
 import type {
-  PerformActorCheckCommand,
-  StudyMageExternalSpellCommand,
-} from '../rules/actor/actor-command-types.js';
-import { getClassWorldProfile } from '../rules/classes/class-registry.js';
+  ClassWorldActionResolvedEvent,
+  GameEvent,
+  GameState,
+} from '../core/engine/engine-types.js';
+import { getAbilityLabel, getSkillLabel } from '../i18n/character-labels.js';
+import {
+  formatRequirementFailures,
+  getClassWorldActionDescription,
+  getClassWorldActionName,
+  getClassWorldActionOutcomeText,
+} from '../i18n/class-actions-labels.js';
+import { formatCliText, getCliDictionary } from '../i18n/cli-labels.js';
+import { getItemTemplateName, getSpellName } from '../i18n/items-and-spells-labels.js';
+import {
+  type ClassWorldActionDefinition,
+  type ClassWorldActionExecutionOptions,
+  type ExecuteClassWorldActionCommand,
+  WAR_PAINT_PIGMENT_TEMPLATE_IDS,
+  evaluateClassWorldActionRequirements,
+  listBindableSummonSpellIds,
+  listClassWorldActionsForClass,
+} from '../rules/classes/world-actions/class-world-action-registry.js';
+import { countTemplateInInventory } from '../rules/classes/world-actions/class-world-action-types.js';
+import { BASE_ITEM_TEMPLATES } from '../rules/inventory/item-catalog.js';
 import { getSpellDefinition } from '../rules/spells/spell-catalog.js';
 import { renderEventLog } from './cli-event-renderer.js';
 import { type CliTransport, type NumberedMenuOption, promptNumberedChoice } from './cli-io.js';
 
-type OutcomeActionKey = keyof ReturnType<
-  typeof getCliDictionary
->['classActions']['outcomes']['SUCCESS'];
-
-interface ClassDowntimeActionSpec {
-  readonly id: string;
-  readonly labelKey: Exclude<
-    keyof ReturnType<typeof getCliDictionary>['classActions'],
-    | 'title'
-    | 'chooseAction'
-    | 'noScrollAvailable'
-    | 'lockedRequirement'
-    | 'lockedNotice'
-    | 'mechanicalBenefitNotice'
-    | 'outcomes'
-  >;
-  readonly outcomeKey?: OutcomeActionKey;
-  readonly kind: 'SKILL_CHECK' | 'MAGE_STUDY';
-  readonly skillId?: SkillId;
-  readonly dc?: number;
-  readonly durationSeconds: number;
-  readonly checkRequirement?: (actor: ActorState) => string | null;
+function formatDurationMinutes(seconds: number): string {
+  const mins = Math.max(1, Math.round(seconds / 60));
+  return mins >= 60 ? `${Math.round((mins / 60) * 10) / 10} h` : `${mins} min`;
 }
 
-const CLASS_DOWNTIME_ACTIONS: Readonly<Record<ClassId, readonly ClassDowntimeActionSpec[]>> = {
-  WARRIOR: [
-    {
-      id: 'warrior_sharpen',
-      labelKey: 'WARRIOR_SHARPEN',
-      outcomeKey: 'WARRIOR_SHARPEN',
-      kind: 'SKILL_CHECK',
-      skillId: 'ATHLETICS',
-      dc: 12,
-      durationSeconds: 1800,
-    },
-    {
-      id: 'warrior_terrain',
-      labelKey: 'WARRIOR_TERRAIN',
-      outcomeKey: 'WARRIOR_SHARPEN',
-      kind: 'SKILL_CHECK',
-      skillId: 'PERCEPTION',
-      dc: 12,
-      durationSeconds: 1800,
-    },
-  ],
-  ROGUE: [
-    {
-      id: 'rogue_escape',
-      labelKey: 'ROGUE_ESCAPE',
-      outcomeKey: 'ROGUE_ESCAPE',
-      kind: 'SKILL_CHECK',
-      skillId: 'STEALTH',
-      dc: 12,
-      durationSeconds: 1800,
-    },
-    {
-      id: 'rogue_rumors',
-      labelKey: 'ROGUE_RUMORS',
-      outcomeKey: 'BARD_RUMORS',
-      kind: 'SKILL_CHECK',
-      skillId: 'INSIGHT',
-      dc: 13,
-      durationSeconds: 3600,
-    },
-    {
-      id: 'rogue_poison',
-      labelKey: 'ROGUE_POISON',
-      outcomeKey: 'ROGUE_POISON',
-      kind: 'SKILL_CHECK',
-      skillId: 'SLEIGHT_OF_HAND',
-      dc: 13,
-      durationSeconds: 3600,
-      checkRequirement: (actor) => {
-        const hasKit = actor.inventory.some((i) => i.templateId === 'ALCHEMIST_POISON_KIT');
-        return actor.level >= 2 || hasKit ? null : 'Nivel 2 o Instrumental Alquímico y de Venenos';
-      },
-    },
-  ],
-  MONK: [
-    {
-      id: 'monk_meditate',
-      labelKey: 'MONK_MEDITATE',
-      outcomeKey: 'MONK_MEDITATE',
-      kind: 'SKILL_CHECK',
-      skillId: 'INSIGHT',
-      dc: 12,
-      durationSeconds: 1800,
-    },
-  ],
-  BARBARIAN: [
-    {
-      id: 'barbarian_hunt',
-      labelKey: 'BARBARIAN_HUNT',
-      outcomeKey: 'BARBARIAN_HUNT',
-      kind: 'SKILL_CHECK',
-      skillId: 'SURVIVAL',
-      dc: 12,
-      durationSeconds: 3600,
-    },
-  ],
-  MAGE: [
-    {
-      id: 'mage_arcana',
-      labelKey: 'MAGE_ARCANA',
-      outcomeKey: 'MAGE_ARCANA',
-      kind: 'SKILL_CHECK',
-      skillId: 'ARCANA',
-      dc: 13,
-      durationSeconds: 3600,
-    },
-    {
-      id: 'mage_study',
-      labelKey: 'MAGE_STUDY',
-      kind: 'MAGE_STUDY',
-      durationSeconds: 7200,
-      checkRequirement: (actor) => {
-        const hasScrolls = actor.unlockedRewardSpellIds.some(
-          (id) => !actor.knownSpellIds.includes(id),
-        );
-        return hasScrolls ? null : 'Pergamino o grimorio externo desbloqueado';
-      },
-    },
-  ],
-  PRIEST: [
-    {
-      id: 'priest_prayer',
-      labelKey: 'PRIEST_PRAYER',
-      outcomeKey: 'PRIEST_PRAYER',
-      kind: 'SKILL_CHECK',
-      skillId: 'RELIGION',
-      dc: 12,
-      durationSeconds: 1800,
-    },
-    {
-      id: 'priest_salve',
-      labelKey: 'PRIEST_SALVE',
-      outcomeKey: 'PRIEST_PRAYER',
-      kind: 'SKILL_CHECK',
-      skillId: 'MEDICINE',
-      dc: 12,
-      durationSeconds: 3600,
-    },
-  ],
-  SORCERER: [
-    {
-      id: 'sorcerer_channel',
-      labelKey: 'SORCERER_CHANNEL',
-      outcomeKey: 'SORCERER_CHANNEL',
-      kind: 'SKILL_CHECK',
-      skillId: 'ARCANA',
-      dc: 12,
-      durationSeconds: 1800,
-    },
-  ],
-  WARLOCK: [
-    {
-      id: 'warlock_commune',
-      labelKey: 'WARLOCK_COMMUNE',
-      outcomeKey: 'WARLOCK_COMMUNE',
-      kind: 'SKILL_CHECK',
-      skillId: 'INSIGHT',
-      dc: 13,
-      durationSeconds: 3600,
-    },
-  ],
-  SUMMONER: [
-    {
-      id: 'summoner_bond',
-      labelKey: 'SUMMONER_BOND',
-      outcomeKey: 'SUMMONER_BOND',
-      kind: 'SKILL_CHECK',
-      skillId: 'ARCANA',
-      dc: 13,
-      durationSeconds: 3600,
-    },
-  ],
-  DRUID: [
-    {
-      id: 'druid_commune',
-      labelKey: 'DRUID_COMMUNE',
-      outcomeKey: 'DRUID_COMMUNE',
-      kind: 'SKILL_CHECK',
-      skillId: 'NATURE',
-      dc: 12,
-      durationSeconds: 3600,
-    },
-  ],
-  PALADIN: [
-    {
-      id: 'paladin_vigil',
-      labelKey: 'PALADIN_VIGIL',
-      outcomeKey: 'PALADIN_VIGIL',
-      kind: 'SKILL_CHECK',
-      skillId: 'RELIGION',
-      dc: 12,
-      durationSeconds: 3600,
-    },
-  ],
-  RANGER: [
-    {
-      id: 'ranger_track',
-      labelKey: 'RANGER_TRACK',
-      outcomeKey: 'RANGER_COMPANION',
-      kind: 'SKILL_CHECK',
-      skillId: 'SURVIVAL',
-      dc: 12,
-      durationSeconds: 3600,
-    },
-    {
-      id: 'ranger_companion',
-      labelKey: 'RANGER_COMPANION',
-      outcomeKey: 'RANGER_COMPANION',
-      kind: 'SKILL_CHECK',
-      skillId: 'ANIMAL_HANDLING',
-      dc: 12,
-      durationSeconds: 3600,
-      checkRequirement: (actor) => {
-        const hasCompanion = actor.activeClassStates.activeBeastCompanion !== null;
-        return actor.level >= 3 || hasCompanion ? null : 'Nivel 3 o compañero animal vinculado';
-      },
-    },
-  ],
-  SHAMAN: [
-    {
-      id: 'shaman_totem',
-      labelKey: 'SHAMAN_TOTEM',
-      outcomeKey: 'SHAMAN_TOTEM',
-      kind: 'SKILL_CHECK',
-      skillId: 'NATURE',
-      dc: 12,
-      durationSeconds: 3600,
-    },
-  ],
-  BARD: [
-    {
-      id: 'bard_rumors',
-      labelKey: 'BARD_RUMORS',
-      outcomeKey: 'BARD_RUMORS',
-      kind: 'SKILL_CHECK',
-      skillId: 'PERSUASION',
-      dc: 12,
-      durationSeconds: 3600,
-    },
-  ],
-};
+function formatActionLabel(
+  def: ClassWorldActionDefinition,
+  protagonist: ActorState,
+  locale: SupportedLocale,
+): string {
+  const dict = getCliDictionary(locale);
+  const name = getClassWorldActionName(def.nameKey, locale);
+  const checkTag =
+    def.checkSkillId !== undefined
+      ? getSkillLabel(def.checkSkillId, locale)
+      : def.checkAbilityId !== undefined
+        ? getAbilityLabel(def.checkAbilityId, locale)
+        : '';
+  const durationTag = formatDurationMinutes(def.durationSeconds);
+  const unmet = evaluateClassWorldActionRequirements(protagonist, def);
+  const reqSuffix =
+    unmet.length > 0
+      ? formatCliText(dict.classActions.lockedRequirement, {
+          req: formatRequirementFailures(unmet, locale),
+        })
+      : '';
+  return `${name} (${durationTag}, ${checkTag}, CD ${def.baseDc})${reqSuffix}`;
+}
+
+async function promptActionSpecificOptions(
+  io: CliTransport,
+  protagonist: ActorState,
+  def: ClassWorldActionDefinition,
+  locale: SupportedLocale,
+): Promise<ClassWorldActionExecutionOptions | undefined> {
+  const dict = getCliDictionary(locale);
+
+  if (def.id.startsWith('BARBARIAN_WAR_PAINT_')) {
+    const ownedPigments = WAR_PAINT_PIGMENT_TEMPLATE_IDS.filter(
+      (id) => countTemplateInInventory(protagonist.inventory, id) >= 1,
+    );
+    if (ownedPigments.length > 1) {
+      const picked = await promptNumberedChoice(
+        io,
+        dict.inventory.chooseItem,
+        ownedPigments.map((tplId) => {
+          const tpl = BASE_ITEM_TEMPLATES[tplId];
+          return {
+            value: tplId,
+            label: tpl !== undefined ? getItemTemplateName(tpl.nameKey, locale) : tplId,
+          };
+        }),
+        locale,
+      );
+      return { warPaintTemplateId: picked };
+    }
+    return ownedPigments[0] !== undefined ? { warPaintTemplateId: ownedPigments[0] } : undefined;
+  }
+
+  if (def.id === 'MAGE_STUDY_PENDING_THESIS') {
+    const list = protagonist.activeClassStates.pendingStudySpellIds;
+    if (list.length > 1) {
+      const picked = await promptNumberedChoice(
+        io,
+        dict.combat.chooseSpell,
+        list.map((spellId) => ({
+          value: spellId,
+          label: getSpellName(getSpellDefinition(spellId).nameKey, locale),
+        })),
+        locale,
+      );
+      return { spellId: picked };
+    }
+    return list[0] !== undefined ? { spellId: list[0] } : undefined;
+  }
+
+  if (def.id === 'MAGE_STUDY_EXTERNAL_SPELL') {
+    const list = protagonist.unlockedRewardSpellIds.filter(
+      (id) => !protagonist.knownSpellIds.includes(id),
+    );
+    if (list.length > 1) {
+      const picked = await promptNumberedChoice(
+        io,
+        dict.combat.chooseSpell,
+        list.map((spellId) => ({
+          value: spellId,
+          label: getSpellName(getSpellDefinition(spellId).nameKey, locale),
+        })),
+        locale,
+      );
+      return { spellId: picked };
+    }
+    return list[0] !== undefined ? { spellId: list[0] } : undefined;
+  }
+
+  if (def.id === 'BARD_REHEARSE_NEW_SPELL') {
+    const list = protagonist.activeClassStates.unmasteredBardSpellIds;
+    if (list.length > 1) {
+      const picked = await promptNumberedChoice(
+        io,
+        dict.combat.chooseSpell,
+        list.map((spellId) => ({
+          value: spellId,
+          label: getSpellName(getSpellDefinition(spellId).nameKey, locale),
+        })),
+        locale,
+      );
+      return { spellId: picked };
+    }
+    return list[0] !== undefined ? { spellId: list[0] } : undefined;
+  }
+
+  if (def.id === 'SUMMONER_BIND_ENTITY_CONTRACT') {
+    const list = listBindableSummonSpellIds(protagonist);
+    if (list.length > 1) {
+      const picked = await promptNumberedChoice(
+        io,
+        dict.combat.chooseSpell,
+        list.map((spellId) => ({
+          value: spellId,
+          label: getSpellName(getSpellDefinition(spellId).nameKey, locale),
+        })),
+        locale,
+      );
+      return { spellId: picked };
+    }
+    return list[0] !== undefined ? { spellId: list[0] } : undefined;
+  }
+
+  if (def.id === 'SORCERER_ATTUNE_CRUCIBLE') {
+    const elems: readonly SorcererNaturalElement[] = ['FIRE', 'COLD', 'LIGHTNING', 'POISON'];
+    const picked = await promptNumberedChoice(
+      io,
+      getClassWorldActionDescription(def.descriptionKey, locale),
+      elems.map((e) => ({ value: e, label: e })),
+      locale,
+    );
+    return { element: picked };
+  }
+
+  if (def.id === 'PALADIN_OATH_VIGIL') {
+    const stances: readonly PaladinFlameStance[] = ['SACRED_FLAME', 'ASHEN_PYRE'];
+    const picked = await promptNumberedChoice(
+      io,
+      getClassWorldActionDescription(def.descriptionKey, locale),
+      stances.map((s) => ({ value: s, label: s })),
+      locale,
+    );
+    return { paladinStance: picked };
+  }
+
+  if (def.id === 'PALADIN_CHANNEL_AURA') {
+    const auras: readonly PaladinActiveAuraId[] =
+      protagonist.level >= 10 ? ['PRESENCE', 'COURAGE', 'ASHEN'] : ['PRESENCE', 'ASHEN'];
+    const picked = await promptNumberedChoice(
+      io,
+      getClassWorldActionDescription(def.descriptionKey, locale),
+      auras.map((a) => ({ value: a, label: a })),
+      locale,
+    );
+    return { paladinAura: picked };
+  }
+
+  return undefined;
+}
 
 export async function runClassActionsMenu(
   io: CliTransport,
@@ -274,22 +213,13 @@ export async function runClassActionsMenu(
   readonly tacticalPrepBonus?: number;
 }> {
   const dict = getCliDictionary(locale);
-  const actions = CLASS_DOWNTIME_ACTIONS[protagonist.classId];
-  const worldProfile = getClassWorldProfile(protagonist.classId);
-  const prepBonus = worldProfile?.vectors.PREP_AND_ANALYSIS.checkBonus ?? 0;
+  const actions = listClassWorldActionsForClass(protagonist.classId);
 
   const options: NumberedMenuOption<string>[] = [
-    ...actions.map((action) => {
-      const missingReq = action.checkRequirement?.(protagonist) ?? null;
-      const reqSuffix =
-        missingReq !== null
-          ? formatCliText(dict.classActions.lockedRequirement, { req: missingReq })
-          : '';
-      return {
-        value: action.id,
-        label: `${dict.classActions[action.labelKey]}${reqSuffix}`,
-      };
-    }),
+    ...actions.map((def) => ({
+      value: def.id,
+      label: formatActionLabel(def, protagonist, locale),
+    })),
     { value: '__BACK__', label: dict.mainMenu.back },
   ];
 
@@ -303,87 +233,44 @@ export async function runClassActionsMenu(
     return { state, events: [] };
   }
 
-  const missingReq = chosen.checkRequirement?.(protagonist) ?? null;
-  if (missingReq !== null) {
-    await io.writeNarrative(formatCliText(dict.classActions.lockedNotice, { req: missingReq }));
+  const unmet = evaluateClassWorldActionRequirements(protagonist, chosen);
+  if (unmet.length > 0) {
+    await io.writeNarrative(
+      formatCliText(dict.classActions.lockedNotice, {
+        req: formatRequirementFailures(unmet, locale),
+      }),
+    );
     return { state, events: [] };
   }
 
-  if (chosen.kind === 'MAGE_STUDY') {
-    const studyableSpellIds = protagonist.unlockedRewardSpellIds.filter(
-      (id) => !protagonist.knownSpellIds.includes(id),
-    );
-    if (studyableSpellIds.length === 0) {
-      await io.writeNarrative(dict.classActions.noScrollAvailable);
-      return { state, events: [] };
-    }
-    const spellChoice = await promptNumberedChoice(
-      io,
-      dict.combat.chooseSpell,
-      studyableSpellIds.map((spellId) => ({
-        value: spellId,
-        label: getSpellName(getSpellDefinition(spellId).nameKey, locale),
-      })),
-      locale,
-    );
-    const cmd: StudyMageExternalSpellCommand = {
-      type: 'STUDY_MAGE_EXTERNAL_SPELL',
-      payload: {
-        actorId: protagonist.id,
-        spellId: spellChoice,
-        hasScrollOrTomeSource: true,
-      },
-    };
-    const step = dispatchCommand(state, cmd, registry);
-    await renderEventLog(io, step.events, step.state, locale);
-    return { state: step.state, events: step.events };
-  }
-
-  const cmd: PerformActorCheckCommand = {
-    type: 'PERFORM_ACTOR_CHECK',
+  const execOptions = await promptActionSpecificOptions(io, protagonist, chosen, locale);
+  const cmd: ExecuteClassWorldActionCommand = {
+    type: 'EXECUTE_CLASS_WORLD_ACTION',
     payload: {
       actorId: protagonist.id,
-      checkKey: `class_action.${chosen.id}`,
-      category: 'SKILL_CHECK',
-      baseDcOrAc: chosen.dc ?? 12,
-      ...(chosen.skillId !== undefined ? { skillId: chosen.skillId } : {}),
-      ...(prepBonus !== 0
-        ? { extraModifiers: [{ sourceKey: 'class.prep_bonus', value: prepBonus }] }
-        : {}),
-      durationSeconds: chosen.durationSeconds,
+      actionId: chosen.id,
+      ...(execOptions !== undefined ? { options: execOptions } : {}),
     },
   };
+
   const step = dispatchCommand(state, cmd, registry);
   await renderEventLog(io, step.events, step.state, locale);
 
-  const checkEvent = step.events.find(
-    (ev): ev is DiceCheckRolledEvent => ev.type === 'DICE_CHECK_ROLLED',
+  const resolvedEvent = step.events.find(
+    (ev): ev is ClassWorldActionResolvedEvent => ev.type === 'CLASS_WORLD_ACTION_RESOLVED',
   );
-  if (checkEvent !== undefined && chosen.outcomeKey !== undefined) {
-    const narrative = dict.classActions.outcomes[checkEvent.result.outcome][chosen.outcomeKey];
+  if (resolvedEvent !== undefined) {
+    const narrative = getClassWorldActionOutcomeText(
+      resolvedEvent.effectSummaryKey,
+      resolvedEvent.effectParams ?? {},
+      locale,
+    );
     await io.writeNarrative(`  -> ${narrative}`);
-    if (checkEvent.result.outcome === 'CRITICAL_SUCCESS') {
-      await io.writeNarrative(
-        formatCliText(dict.classActions.mechanicalBenefitNotice, { bonus: 2 }),
-      );
-      return {
-        state: step.state,
-        events: step.events,
-        journalNote: narrative,
-        tacticalPrepBonus: 2,
-      };
-    }
-    if (checkEvent.result.outcome === 'SUCCESS') {
-      await io.writeNarrative(
-        formatCliText(dict.classActions.mechanicalBenefitNotice, { bonus: 1 }),
-      );
-      return {
-        state: step.state,
-        events: step.events,
-        journalNote: narrative,
-        tacticalPrepBonus: 1,
-      };
-    }
+    return {
+      state: step.state,
+      events: step.events,
+      journalNote: narrative,
+    };
   }
 
   return { state: step.state, events: step.events };
